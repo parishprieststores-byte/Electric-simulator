@@ -6,14 +6,283 @@
 <title>Electric Simulator</title>
 <meta name="theme-color" content="#0B1020">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{--f:"Avenir Next","Segoe UI",Roboto,system-ui,sans-serif;--m:ui-monospace,SFMono-Regular,Consolas,monospace}
+[data-theme=dark]{--bg:#0B1020;--panel:#121A33;--panel2:#1A2550;--line:#26335F;--tx:#E8EEFF;--mu:#93A0C9;--amb:#FFB020;--cy:#35D0E8;--ok:#3DDC97;--bad:#FF6B86;--ink:#0B1020;--grid:rgba(53,208,232,.06)}
+[data-theme=light]{--bg:#EEF2F8;--panel:#fff;--panel2:#E4EAF5;--line:#C6D0E4;--tx:#0F1A33;--mu:#51608A;--amb:#B86A00;--cy:#0A6F88;--ok:#14804F;--bad:#C2284A;--ink:#fff;--grid:rgba(15,26,51,.06)}
+*{box-sizing:border-box;margin:0}
+body{min-height:100dvh;background:var(--bg) linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px;color:var(--tx);font:16px/1.5 var(--f);-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0;background:linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px;pointer-events:none;z-index:-1}
+button,input{font:inherit;color:inherit}
+h1{font-size:1.55rem;line-height:1.2;letter-spacing:-.01em}h2{font-size:1.05rem;margin-bottom:8px}
+.mono,.t b,output{font-family:var(--m);font-variant-numeric:tabular-nums}.mu{color:var(--mu)}
+#app{display:grid;min-height:100dvh;grid-template-rows:auto 1fr}
+#top{display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;margin-right:auto;color:var(--tx);text-decoration:none}.brand svg{color:var(--amb)}
+#nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:6}
+#nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;min-height:56px;font-size:.72rem;color:var(--mu);text-decoration:none;border-radius:8px}
+#nav a[aria-current=page]{color:var(--amb);background:var(--panel2)}
+#view{padding:16px 16px calc(92px + env(safe-area-inset-bottom));max-width:980px;width:100%;margin:0 auto;outline:0;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.hero{border-radius:18px;border-color:var(--amb);padding:20px}.hero h1{margin:2px 0 14px}.hero .mono{margin-top:10px}
+.seg{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;height:24px}.seg i{background:var(--panel2);border-radius:2px}.seg i.on{background:var(--amb)}
+.btn{min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-weight:600;cursor:pointer}
+.pri{background:var(--amb);color:var(--ink);border-color:transparent}.danger{background:var(--bad);color:var(--ink);border-color:transparent}.ghost{background:transparent}.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+.ibtn{width:44px;height:44px;display:grid;place-items:center;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.bar{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.pill,.chip{display:inline-block;font-size:.8rem;padding:2px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mu)}.chip.ok{color:var(--ok);border-color:var(--ok)}
+.grid3{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.stat b{display:block;font:700 1.6rem var(--m);color:var(--cy)}
+.mrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;min-height:56px}
+.mrow:disabled{opacity:.5;cursor:not-allowed}.mrow span{flex:1}.mrow small{display:block;color:var(--mu)}.mrow .xp{font:600 .85rem var(--m);color:var(--amb)}
+.lead{margin-bottom:12px;color:var(--mu)}
+.labgrid{display:grid;gap:14px}@media(min-width:900px){.labgrid{grid-template-columns:1.3fr 1fr}}
+svg{max-width:100%;height:auto;display:block}.w{fill:none;stroke:var(--mu);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:.55}
+.fl{stroke:var(--amb);opacity:1;stroke-dasharray:3 14;animation:dash linear infinite}@keyframes dash{to{stroke-dashoffset:-17}}
+.part{fill:var(--panel2);stroke:var(--cy);stroke-width:2}.bg{fill:var(--panel)}.bat{stroke:var(--amb);stroke-width:4;fill:none}
+svg text{fill:var(--tx);font:12px var(--m)}svg .sub{fill:var(--mu)}
+html[data-motion=off] .fl{animation:none}@media(prefers-reduced-motion:reduce){.fl{animation:none}}
+.reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.t{background:var(--panel2);border-radius:8px;padding:10px}.t b{display:block;font-size:1.15rem;color:var(--cy)}.t span{font-size:.8rem;color:var(--mu)}
+.ctl{margin-bottom:12px}.ctl div{display:flex;justify-content:space-between}input[type=range]{width:100%;height:36px;accent-color:var(--amb)}
+input[type=text]{width:100%;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}label{font-weight:600;display:block;margin-bottom:4px}
+.sw{display:flex;gap:8px}.sw .btn[aria-pressed=true]{background:var(--amb);color:var(--ink)}
+.av{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;font:700 1.3rem var(--f);color:#0B1020}.swatch{width:44px;height:44px;border-radius:50%;border:3px solid transparent;cursor:pointer}.swatch[aria-pressed=true]{border-color:var(--tx)}
+.scrim{position:fixed;inset:0;background:rgba(5,8,20,.6);display:grid;place-items:center;z-index:20;padding:16px}.dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:380px;width:100%}.dlg p{color:var(--mu)}
+#toasts{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px;z-index:30;pointer-events:none}.toast{background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600}
+@media(min-width:900px){#app{grid-template-columns:220px 1fr}#top{grid-column:1/-1}
+#nav{position:sticky;top:67px;height:calc(100dvh - 67px);flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--line);padding:12px;gap:4px}
+#nav a{flex:none;flex-direction:row;gap:12px;font-size:.95rem;padding:12px;min-height:48px}#view{padding-bottom:32px}#toasts{bottom:24px}}
+</style>
 </head>
 <body>
 <div id="app"><header id="top"></header><nav id="nav" aria-label="Main"></nav><main id="view" tabindex="-1"></main></div>
 <div id="toasts" role="status" aria-live="polite"></div>
-<noscript>Electric Simulator needs JavaScript.</noscript>
-<script type="module" src="js/main.js"></script>
+<p id="boot" style="padding:24px;font:16px system-ui;color:#93A0C9">Loading Electric Simulator...</p><script>addEventListener("error",function(e){var b=document.getElementById("boot");if(b)b.textContent="Electric Simulator could not start: "+e.message})</script><noscript>Electric Simulator needs JavaScript.</noscript>
+<script type="module">const scr = { home: null, missions: null, lab: null, progress: null, profile: null, settings: null };
+// Modified nodal analysis for DC circuits. Node 0 is ground.
+// els: {t:'V',a,b,v} (a is +) or {t:'R',a,b,r}. Returns node voltages v[] and source currents iv[] (negative = delivering).
+function solve(nodes, els) {
+  const n = nodes - 1, vs = els.filter(e => e.t === 'V'), N = n + vs.length;
+  const A = Array.from({ length: N }, () => new Array(N + 1).fill(0));
+  const add = (i, j, x) => { if (i && j) A[i - 1][j - 1] += x; };
+  els.filter(e => e.t === 'R').forEach(e => { const g = 1 / e.r; add(e.a, e.a, g); add(e.b, e.b, g); add(e.a, e.b, -g); add(e.b, e.a, -g); });
+  vs.forEach((e, k) => { const r = n + k; if (e.a) { A[r][e.a - 1] += 1; A[e.a - 1][r] += 1; } if (e.b) { A[r][e.b - 1] -= 1; A[e.b - 1][r] -= 1; } A[r][N] = e.v; });
+  for (let c = 0; c < N; c++) {
+    let p = c; for (let r = c + 1; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    const d = A[c][c] || 1e-12;
+    for (let r = 0; r < N; r++) { if (r === c) continue; const f = A[r][c] / d; if (f) for (let k = c; k <= N; k++) A[r][k] -= f * A[c][k]; }
+  }
+  const x = A.map((row, i) => row[N] / (row[i] || 1e-12));
+  return { v: [0, ...x.slice(0, n)], iv: x.slice(n) };
+}
+
+const LEVELS = [{ id: 'beginner', name: 'Beginner', xp: 50 }, { id: 'intermediate', name: 'Intermediate', xp: 100 }, { id: 'expert', name: 'Expert', xp: 150 }];
+const near = (a, b, t) => Math.abs(a - b) <= Math.abs(b) * t;
+const fx = (n, r) => ({ n, r });
+const ad = (n, r, min, max, step) => ({ n, r, min, max, step });
+const MISSIONS = [
+  { id: 'b1', level: 'beginner', title: 'First loop', kind: 'series', V: 12, parts: [ad('R1', 10, 10, 100, 5), fx('R2', 20)],
+    brief: 'In a series loop, the same current flows through every resistor.', goal: 'Set the loop current to 0.20 A (within 5%).', ok: m => near(m.I, .2, .05) },
+  { id: 'b2', level: 'beginner', title: "Ohm's law", kind: 'series', V: 6, vAdj: { min: 0, max: 24, step: .5 }, parts: [fx('R1', 30)],
+    brief: 'Current equals voltage divided by resistance.', goal: 'Raise the supply until 0.50 A flows (within 5%).', ok: m => near(m.I, .5, .05) },
+  { id: 'b3', level: 'beginner', title: 'Parallel paths', kind: 'parallel', V: 12, parts: [ad('R1', 10, 10, 100, 5), fx('R2', 60)],
+    brief: 'Each parallel branch draws its own current from the supply.', goal: 'Make the total supply current 0.50 A (within 5%).', ok: m => near(m.I, .5, .05) },
+  { id: 'i1', level: 'intermediate', title: 'Power budget', kind: 'series', V: 10, vAdj: { min: 5, max: 30, step: .5 }, parts: [fx('R1', 20), fx('R2', 20)],
+    brief: 'Power is voltage times current, so it grows with the square of voltage.', goal: 'Set the total power to 5.0 W (within 5%).', ok: m => near(m.P, 5, .05) },
+  { id: 'i2', level: 'intermediate', title: 'Voltage divider', kind: 'series', V: 12, parts: [fx('R1', 30), ad('R2', 50, 5, 100, 5)],
+    brief: 'Two series resistors split the supply in proportion to their values.', goal: 'Make R2 drop 4.8 V (within 3%).', ok: m => near(m.vr[1], 4.8, .03) },
+  { id: 'i3', level: 'intermediate', title: 'Balanced branches', kind: 'parallel', V: 12, parts: [ad('R1', 10, 10, 100, 2), ad('R2', 80, 10, 100, 2)],
+    brief: 'Equal resistors share current equally.', goal: 'Draw 1.0 A in total (within 3%) with both branches within 0.02 A of each other.', ok: m => near(m.I, 1, .03) && Math.abs(m.ir[0] - m.ir[1]) <= .02 },
+  { id: 'e1', level: 'expert', title: 'Sensor supply', kind: 'series', V: 24, parts: [fx('R1', 100), ad('R2', 100, 10, 200, 5), fx('R3', 50)],
+    brief: 'A three-resistor divider feeds a sensor across R2.', goal: 'Hold R2 at 6.0 V (within 3%).', ok: m => near(m.vr[1], 6, .03) },
+  { id: 'e2', level: 'expert', title: 'Heater tuning', kind: 'parallel', V: 12, parts: [ad('R1', 120, 12, 120, 2), ad('R2', 120, 12, 120, 2), fx('R3', 48)],
+    brief: 'Size two heating elements next to a fixed one without overloading any branch.', goal: 'Reach 10 W total (within 4%) with every branch at or below 0.50 A.', ok: m => near(m.P, 10, .04) && m.ir.every(i => i <= .5) },
+  { id: 'e3', level: 'expert', title: 'Maximum power', kind: 'series', V: 10, vAdj: { min: 10, max: 40, step: 1 }, parts: [ad('R1', 20, 10, 200, 5), fx('R2', 100)],
+    brief: 'A load takes the most power when its resistance matches the source resistance.', goal: 'Deliver at least 3.8 W to R1.', ok: m => m.pr[0] >= 3.8 },
+];
+function measure(m, V, R) {
+  const n = R.length, els = [{ t: 'V', a: 1, b: 0, v: V }];
+  R.forEach((r, i) => els.push(m.kind === 'series' ? { t: 'R', a: i + 1, b: i + 1 < n ? i + 2 : 0, r } : { t: 'R', a: 1, b: 0, r }));
+  const s = solve(m.kind === 'series' ? n + 1 : 2, els), I = -s.iv[0];
+  const rs = els.filter(e => e.t === 'R').map(e => { const dv = s.v[e.a] - s.v[e.b]; return { dv, i: dv / e.r, p: dv * dv / e.r }; });
+  return { V, I, P: V * I, vr: rs.map(x => x.dv), ir: rs.map(x => x.i), pr: rs.map(x => x.p) };
+}
+const isOpen = (S, lv) => { const i = LEVELS.findIndex(l => l.id === lv); return i === 0 || MISSIONS.filter(x => x.level === LEVELS[i - 1].id && S.done[x.id]).length >= 2; };
+const nextMission = S => MISSIONS.find(x => !S.done[x.id] && isOpen(S, x.level));
+
+// Draws the schematic as SVG. Dashes animate along wires at a speed set by current.
+function draw(kind, V, R, m) {
+  const n = R.length, spd = I => (I < .001 ? 0 : Math.max(.35, Math.min(3, .9 / I)));
+  const flow = (d, I) => `<path d="${d}" class="w"/><path d="${d}" class="w fl" style="${spd(I) ? `animation-duration:${spd(I).toFixed(2)}s` : 'display:none'}"/>`;
+  let s = `<svg viewBox="0 0 320 210" role="img" aria-label="${kind} circuit with ${n} resistor${n > 1 ? 's' : ''}">` + flow('M40 170V40H280V170H40', m.I);
+  R.forEach((r, i) => {
+    const x = 40 + 240 * (i + 1) / (n + 1);
+    if (kind === 'series') s += `<rect class="part" x="${x - 28}" y="30" width="56" height="20" rx="3"/><text x="${x}" y="24" text-anchor="middle">${'R' + (i + 1)} ${r}\u03A9</text><text class="sub" x="${x}" y="68" text-anchor="middle">${m.vr[i].toFixed(2)} V</text>`;
+    else s += flow(`M${x} 40V170`, m.ir[i]) + `<rect class="part" x="${x - 10}" y="85" width="20" height="56" rx="3"/><text x="${x + 14}" y="105">R${i + 1}</text><text x="${x + 14}" y="119">${r}\u03A9</text><text class="sub" x="${x + 14}" y="133">${m.ir[i].toFixed(2)}A</text>`;
+  });
+  return s + `<rect class="bg" x="28" y="88" width="24" height="34"/><path class="bat" d="M26 98H54M33 112H47"/><text x="60" y="108">${V} V</text></svg>`;
+}
+
+const KEY = 'electric-simulator.v1';
+const DEF = { name: 'Player', av: 0, xp: 0, done: {}, streak: 0, last: '', theme: 'system', motion: true };
+let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const S = { ...DEF, ...saved };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const AV = ['#FFB020', '#35D0E8', '#3DDC97', '#FF6B86', '#B79CFF'], AVN = ['Amber', 'Cyan', 'Green', 'Rose', 'Violet'];
+const curTheme = () => S.theme === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.theme;
+function applyTheme() {
+  const t = curTheme(), d = document.documentElement;
+  d.dataset.theme = t; d.dataset.motion = S.motion ? 'on' : 'off';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#0B1020' : '#EEF2F8');
+}
+const RK = [['Apprentice', 0], ['Technician', 100], ['Engineer', 300], ['Chief engineer', 600]];
+function rank(xp) {
+  const i = RK.reduce((a, r, k) => xp >= r[1] ? k : a, 0), n = RK[i + 1];
+  return { name: RK[i][0], i, next: n ? n[1] : 0, nextName: n ? n[0] : '', pct: n ? (xp - RK[i][1]) / (n[1] - RK[i][1]) : 1 };
+}
+const RANKS = RK;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Router: tabs replace history, drill-down screens push so Back returns to the parent.
+let paint = () => {};
+const onRoute = f => { paint = f; addEventListener('popstate', () => paint()); };
+function go(path, o = {}) {
+  if (location.hash.slice(1) !== path) history[o.replace ? 'replaceState' : 'pushState']({ child: !!o.child }, '', '#' + path);
+  paint();
+}
+const back = fallback => history.state?.child ? history.back() : go(fallback, { replace: true });
+const P = {
+  home: 'M3 11l9-8 9 8M5 10v10h14V10', list: 'M4 6h16M4 12h16M4 18h10', wave: 'M2 12h4l2-6 4 12 3-9 2 3h5', chart: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
+  user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', sliders: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',
+  sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', moon: 'M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z',
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7'
+};
+const ic = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+function toast(t) { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.getElementById('toasts').append(e); setTimeout(() => e.remove(), 3000); }
+function ask({ title, body, ok = 'Confirm', cancel = 'Keep', danger }) {
+  return new Promise(res => {
+    const o = document.createElement('div'), prev = document.activeElement; o.className = 'scrim';
+    o.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><h2 id="dt">${title}</h2><p>${body}</p><div class="row"><button class="btn ghost" data-v="0">${cancel}</button><button class="btn ${danger ? 'danger' : 'pri'}" data-v="1">${ok}</button></div></div>`;
+    const done = v => { o.remove(); prev?.focus?.(); res(v); };
+    o.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) done(b.dataset.v === '1'); else if (e.target === o) done(false); });
+    o.addEventListener('keydown', e => { if (e.key === 'Escape') done(false); });
+    document.body.append(o); o.querySelector('[data-v="0"]').focus();
+  });
+}
+
+const lv = id => LEVELS.find(l => l.id === id);
+const cnt = id => MISSIONS.filter(m => m.level === id && S.done[m.id]).length;
+const lockMsg = id => `Complete 2 ${LEVELS[LEVELS.findIndex(l => l.id === id) - 1].name} missions to unlock.`;
+const rowOf = m => { const o = isOpen(S, m.level); return `<button class="mrow" ${o ? `data-go="/lab/${m.id}"` : 'disabled'}><span>${m.title}<small>${m.brief}</small></span>${S.done[m.id] ? ic('check') : o ? `<b class="xp">${lv(m.level).xp} XP</b>` : ic('lock')}</button>`; };
+
+function home() {
+  const r = rank(S.xp), n = nextMission(S), segs = Array.from({ length: 20 }, (_, i) => `<i class="${i < Math.round(r.pct * 20) ? 'on' : ''}"></i>`).join('');
+  return { t: 'Home', html: `<section class="panel hero"><p class="mu">Welcome back, ${esc(S.name)}</p><h1>${r.name}</h1>
+<div class="seg" role="meter" aria-label="Rank progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.pct * 100)}">${segs}</div>
+<p class="mono">${S.xp} XP${r.next ? `, ${r.next - S.xp} XP to ${r.nextName}` : ', top rank reached'}</p></section>
+<section class="panel"><h2>${n ? 'Next mission' : 'All missions complete'}</h2>${n ? `<p><b>${n.title}</b> <span class="pill">${lv(n.level).name}</span></p><p class="lead">${n.goal}</p><button class="btn pri" data-go="/lab/${n.id}">Open in Circuit Lab</button>` : '<p class="lead">You have finished every mission. Replay any of them from the Missions tab.</p><button class="btn pri" data-tab="/missions">Browse missions</button>'}</section>
+<div class="grid3">${LEVELS.map(l => `<section class="panel stat"><h2>${l.name}</h2><b>${cnt(l.id)}/3</b><p class="mu">${isOpen(S, l.id) ? 'Unlocked' : lockMsg(l.id)}</p></section>`).join('')}</div>
+<div class="grid3"><section class="panel stat"><h2>Streak</h2><b>${S.streak} day${S.streak === 1 ? '' : 's'}</b></section><section class="panel stat"><h2>Missions done</h2><b>${Object.keys(S.done).length}/${MISSIONS.length}</b></section></div>` };
+}
+function missions() {
+  return { t: 'Missions', html: `<h1>Missions</h1>` + LEVELS.map(l => `<section class="panel"><h2>${l.name} <span class="pill">${cnt(l.id)}/3 done</span></h2>${isOpen(S, l.id) ? '' : `<p class="mu">${lockMsg(l.id)}</p>`}${MISSIONS.filter(m => m.level === l.id).map(rowOf).join('')}</section>`).join('') };
+}
+function lab(arg) {
+  const m = MISSIONS.find(x => x.id === arg) || nextMission(S) || MISSIONS[0];
+  if (!isOpen(S, m.level)) return { t: 'Circuit Lab', html: `<section class="panel"><h1>Locked</h1><p class="lead">${lockMsg(m.level)}</p><button class="btn pri" data-tab="/missions">Back to missions</button></section>` };
+  const st = { V: m.V, R: m.parts.map(p => p.r) };
+  const sl = (id, label, v, a, unit) => `<div class="ctl"><div><label for="c${id}">${label}</label><output id="o${id}">${v} ${unit}</output></div><input id="c${id}" type="range" data-i="${id}" min="${a.min}" max="${a.max}" step="${a.step}" value="${v}"></div>`;
+  const ctl = (m.vAdj ? sl('V', 'Supply voltage', st.V, m.vAdj, 'V') : '') + m.parts.map((p, i) => p.min === undefined ? '' : sl(i, p.n + ' resistance', p.r, p, '\u03A9')).join('');
+  return { t: m.title, html: `<div class="bar"><button class="ibtn" data-a="back" aria-label="Back to missions">${ic('back')}</button><div><h1>${m.title}</h1><span class="pill">${lv(m.level).name}</span></div></div><p class="lead">${m.brief}</p>
+<div class="labgrid"><div><section class="panel" id="scope"></section><section class="panel"><div class="reads" id="reads"></div></section></div>
+<div><section class="panel"><h2>Adjust</h2>${ctl}</section>
+<section class="panel"><h2>Goal</h2><p>${m.goal}</p><p class="row"><span class="chip" id="gst"></span></p><div class="row"><button class="btn ghost" data-a="reset">Reset values</button><button class="btn pri" data-a="finish" disabled>Complete mission</button></div></section></div></div>`,
+    bind(root) {
+      const q = s => root.querySelector(s); let ok = false;
+      const upd = () => {
+        const x = measure(m, st.V, st.R); ok = m.ok(x);
+        q('#scope').innerHTML = draw(m.kind, st.V, st.R, x);
+        q('#reads').innerHTML = [['Supply', st.V.toFixed(1) + ' V'], ['Current', x.I.toFixed(3) + ' A'], ['Power', x.P.toFixed(2) + ' W']].concat(st.R.map((r, i) => [m.parts[i].n, x.vr[i].toFixed(2) + ' V, ' + x.ir[i].toFixed(3) + ' A'])).map(([a, b]) => `<div class="t"><span>${a}</span><b>${b}</b></div>`).join('');
+        const g = q('#gst'); g.textContent = ok ? 'Goal met' : 'Goal not met yet'; g.className = 'chip' + (ok ? ' ok' : ''); q('[data-a=finish]').disabled = !ok;
+      };
+      const setIn = (i, v) => { i === 'V' ? st.V = v : st.R[i] = v; q('#o' + i).textContent = v + (i === 'V' ? ' V' : ' \u03A9'); };
+      root.oninput = e => { const i = e.target.dataset.i; if (i !== undefined) { setIn(i === 'V' ? 'V' : +i, +e.target.value); upd(); } };
+      root.onclick = e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (a === 'back') back('/missions');
+        if (a === 'reset') { st.V = m.V; m.parts.forEach((p, i) => st.R[i] = p.r); root.querySelectorAll('input[data-i]').forEach(inp => { const i = inp.dataset.i; inp.value = i === 'V' ? m.V : m.parts[i].r; setIn(i === 'V' ? 'V' : +i, +inp.value); }); upd(); }
+        if (a === 'finish' && ok) {
+          const first = !S.done[m.id];
+          if (first) { S.done[m.id] = true; S.xp += lv(m.level).xp; const d = new Date().toDateString(); if (S.last !== d) { S.streak = S.last === new Date(Date.now() - 864e5).toDateString() ? S.streak + 1 : 1; S.last = d; } save(); }
+          toast(first ? `Mission complete, +${lv(m.level).xp} XP` : 'Mission already complete');
+          go(nextMission(S) ? '/lab/' + nextMission(S).id : '/missions', { replace: true });
+        }
+      };
+      upd();
+    } };
+}
+function progress() {
+  const r = rank(S.xp);
+  return { t: 'Progress', html: `<h1>Progress</h1><section class="panel"><h2>Rank ladder</h2>${RANKS.map(([n, x], i) => `<div class="mrow" style="cursor:default"><span>${n}<small>${x} XP</small></span>${i <= r.i ? ic('check') : ic('lock')}</div>`).join('')}</section>` +
+    LEVELS.map(l => `<section class="panel"><h2>${l.name} <span class="pill">${cnt(l.id)}/3</span></h2>${MISSIONS.filter(m => m.level === l.id).map(m => `<div class="mrow" style="cursor:default"><span>${m.title}</span>${S.done[m.id] ? `<b class="xp">+${l.xp} XP</b>` : '<span class="mu" style="flex:none">Not done</span>'}</div>`).join('')}</section>`).join('') };
+}
+function profile() {
+  const r = rank(S.xp);
+  return { t: 'Profile', html: `<h1>Profile</h1><section class="panel"><div class="bar"><span class="av" style="background:${AV[S.av]}" id="avp">${esc(S.name.trim()[0] || 'P').toUpperCase()}</span><div><b>${r.name}</b><p class="mono mu">${S.xp} XP, ${Object.keys(S.done).length} missions</p></div></div>
+<label for="nm">Player name</label><input id="nm" type="text" maxlength="20" value="${esc(S.name)}">
+<h2 style="margin-top:14px">Avatar colour</h2><div class="row" id="sws">${AV.map((c, i) => `<button class="swatch" style="background:${c}" data-av="${i}" aria-label="${AVN[i]}" aria-pressed="${S.av === i}"></button>`).join('')}</div>
+<div class="row"><button class="btn pri" data-a="save">Save profile</button></div></section>`,
+    bind(root) {
+      const nm = root.querySelector('#nm'), paint = () => { const a = root.querySelector('#avp'); a.style.background = AV[S.av]; a.textContent = (nm.value.trim()[0] || 'P').toUpperCase(); root.querySelectorAll('[data-av]').forEach(b => b.setAttribute('aria-pressed', S.av === +b.dataset.av)); };
+      root.onclick = e => { const b = e.target.closest('[data-av]'); if (b) { S.av = +b.dataset.av; paint(); } if (e.target.closest('[data-a=save]')) { S.name = nm.value.trim() || 'Player'; save(); toast('Profile saved'); go('/profile', { replace: true }); } };
+      nm.oninput = paint;
+    } };
+}
+function settings() {
+  const o = (v, l) => `<button class="btn" data-th="${v}" aria-pressed="${S.theme === v}">${l}</button>`;
+  return { t: 'Settings', html: `<div class="bar"><button class="ibtn" data-a="back" aria-label="Back">${ic('back')}</button><h1>Settings</h1></div>
+<section class="panel"><h2>Theme</h2><div class="sw">${o('system', 'System')}${o('light', 'Light')}${o('dark', 'Dark')}</div></section>
+<section class="panel"><h2>Current flow animation</h2><p class="mu">Moving dashes show current in the Circuit Lab.</p><div class="sw"><button class="btn" data-mo="1" aria-pressed="${S.motion}">On</button><button class="btn" data-mo="0" aria-pressed="${!S.motion}">Off</button></div></section>
+<section class="panel"><h2>Progress</h2><p class="mu">Erases XP, completed missions and streak on this device.</p><div class="row"><button class="btn danger" data-a="reset">Erase progress</button></div></section>`,
+    bind(root) {
+      root.onclick = async e => {
+        const t = e.target.closest('button'); if (!t) return;
+        if (t.dataset.a === 'back') back('/home');
+        if (t.dataset.th) { S.theme = t.dataset.th; save(); applyTheme(); go('/settings', { replace: true }); }
+        if (t.dataset.mo) { S.motion = t.dataset.mo === '1'; save(); applyTheme(); go('/settings', { replace: true }); }
+        if (t.dataset.a === 'reset' && await ask({ title: 'Erase all progress?', body: 'Your XP, completed missions and streak will be removed. Your name and theme stay.', ok: 'Erase progress', cancel: 'Keep progress', danger: true })) { S.xp = 0; S.done = {}; S.streak = 0; S.last = ''; save(); toast('Progress erased'); go('/home', { replace: true }); }
+      };
+    } };
+}
+
+const TABS = [['home', 'Home', 'home'], ['missions', 'Missions', 'list'], ['lab', 'Lab', 'wave'], ['progress', 'Progress', 'chart'], ['profile', 'Profile', 'user']];
+const $ = s => document.querySelector(s);
+applyTheme();
+function shell() {
+  $('#top').innerHTML = `<a class="brand" href="#/home" data-tab="/home" aria-label="Electric Simulator home"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="21" height="21" rx="6"/><path d="M4 12h3l2-5 3 10 2-7 1.5 2H20"/></svg>Electric Simulator</a>
+<button class="ibtn" data-a="theme" aria-label="Switch to ${curTheme() === 'dark' ? 'light' : 'dark'} mode">${ic(curTheme() === 'dark' ? 'sun' : 'moon')}</button><button class="ibtn" data-go="/settings" aria-label="Settings">${ic('sliders')}</button>`;
+}
+function render() {
+  const [, r = 'home', arg] = location.hash.slice(1).split('/'), v = (scr[r] || scr.home)(arg), view = $('#view');
+  const cur = scr[r] ? r : 'home';
+  view.onclick = view.oninput = null; view.innerHTML = v.html; v.bind?.(view);
+  $('#nav').innerHTML = TABS.map(([k, l, i]) => `<a href="#/${k}" data-tab="/${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('');
+  shell(); document.title = v.t + ' - Electric Simulator'; view.focus({ preventScroll: true }); scrollTo(0, 0);
+}
+Object.assign(scr,{home,missions,lab,progress,profile,settings});
+onRoute(render);
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab],[data-go],[data-a=theme]'); if (!t) return;
+  if (t.dataset.a === 'theme') { S.theme = curTheme() === 'dark' ? 'light' : 'dark'; save(); applyTheme(); return render(); }
+  e.preventDefault(); t.dataset.tab ? go(t.dataset.tab, { replace: true }) : go(t.dataset.go, { child: true });
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); shell(); });
+if (!location.hash) history.replaceState({}, '', '#/home');
+render(); document.getElementById('boot')?.remove();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+</script>
 </body>
 </html>
