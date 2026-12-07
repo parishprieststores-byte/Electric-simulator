@@ -69,15 +69,23 @@ input[type=text]{width:100%;min-height:44px;padding:0 12px;border-radius:8px;bor
 <div id="app"><header id="top"></header><nav id="nav" aria-label="Main"></nav><main id="view" tabindex="-1"></main></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <p id="boot" style="padding:24px;font:16px system-ui;color:#93A0C9">Loading Electric Simulator...</p><script>addEventListener("error",function(e){var b=document.getElementById("boot");if(b)b.textContent="Electric Simulator could not start: "+e.message})</script><noscript>Electric Simulator needs JavaScript.</noscript>
-<script type="module">// Modified nodal analysis for DC circuits. Node 0 is ground.
-// els: {t:'V',a,b,v} (a is +) or {t:'R',a,b,r}. Returns node voltages v[] and source currents iv[] (negative = delivering).
+<script type="module">// Modified nodal analysis. Node 0 is ground.
+// R {a,b,r}; V {a,b,v} (a is +); I {a,b,i} current a to b through the element; G {a,b,c,d,g} current a to b = g x (Vc - Vd);
+// T {p1,p2,s1,s2,k} ideal transformer, Vs = k x Vp. Returns node voltages v[], source currents iv[] (negative = delivering) and transformer primary currents it[].
 function solve(nodes, els) {
-  const n = nodes - 1, vs = els.filter(e => e.t === 'V'), N = n + vs.length;
+  const n = nodes - 1, vs = els.filter(e => e.t === 'V'), ts = els.filter(e => e.t === 'T'), N = n + vs.length + ts.length;
   const A = Array.from({ length: N }, () => new Array(N + 1).fill(0));
   const add = (i, j, x) => { if (i && j) A[i - 1][j - 1] += x; };
-  els.filter(e => e.t === 'R').forEach(e => { const g = 1 / e.r; add(e.a, e.a, g); add(e.b, e.b, g); add(e.a, e.b, -g); add(e.b, e.a, -g); });
-  els.filter(e => e.t === 'I').forEach(e => { if (e.a) A[e.a - 1][N] -= e.i; if (e.b) A[e.b - 1][N] += e.i; });
+  els.forEach(e => {
+    if (e.t === 'R') { const g = 1 / e.r; add(e.a, e.a, g); add(e.b, e.b, g); add(e.a, e.b, -g); add(e.b, e.a, -g); }
+    else if (e.t === 'G') { add(e.a, e.c, e.g); add(e.a, e.d, -e.g); add(e.b, e.c, -e.g); add(e.b, e.d, e.g); }
+    else if (e.t === 'I') { if (e.a) A[e.a - 1][N] -= e.i; if (e.b) A[e.b - 1][N] += e.i; }
+  });
   vs.forEach((e, k) => { const r = n + k; if (e.a) { A[r][e.a - 1] += 1; A[e.a - 1][r] += 1; } if (e.b) { A[r][e.b - 1] -= 1; A[e.b - 1][r] -= 1; } A[r][N] = e.v; });
+  ts.forEach((e, k) => {
+    const r = n + vs.length + k, c = (i, x) => { if (i) A[i - 1][r] += x; }, w = (j, x) => { if (j) A[r][j - 1] += x; };
+    c(e.p1, 1); c(e.p2, -1); c(e.s1, -1 / e.k); c(e.s2, 1 / e.k); w(e.s1, 1); w(e.s2, -1); w(e.p1, -e.k); w(e.p2, e.k);
+  });
   for (let c = 0; c < N; c++) {
     let p = c; for (let r = c + 1; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
     [A[c], A[p]] = [A[p], A[c]];
@@ -85,7 +93,7 @@ function solve(nodes, els) {
     for (let r = 0; r < N; r++) { if (r === c) continue; const f = A[r][c] / d; if (f) for (let k = c; k <= N; k++) A[r][k] -= f * A[c][k]; }
   }
   const x = A.map((row, i) => row[N] / (row[i] || 1e-12));
-  return { v: [0, ...x.slice(0, n)], iv: x.slice(n) };
+  return { v: [0, ...x.slice(0, n)], iv: x.slice(n, n + vs.length), it: x.slice(n + vs.length) };
 }
 
 const LEVELS = [{ id: 'beginner', name: 'Beginner', xp: 50 }, { id: 'intermediate', name: 'Intermediate', xp: 100 }, { id: 'expert', name: 'Expert', xp: 150 }];
@@ -176,33 +184,67 @@ const PARTS = {
   motor: { name: 'DC motor', cat: 'Motors', pre: 'M', terms: two('A', 'B', 'armature +', 'armature -'), props: [pr('V', 'Rated voltage', 'V', 3, 24, .5, 12), pr('rpm', 'No-load speed', 'rpm', 500, 6000, 100, 3000), pr('Ra', 'Armature resistance', OHM, .5, 10, .1, 2), pr('load', 'Load torque', '%', 0, 100, 1, 0)],
     desc: 'Permanent-magnet motor. Back-EMF rises with speed, so current drops as it spins up. Swap the wires to reverse it.', model: 'Ra in series with Ke x speed; J x d(speed)/dt = Kt x I - load - friction.',
     draw: (p, s) => `<path class="sy" d="M-40 0H-20M20 0H40"/><circle class="sy" r="20"/><text class="lbl" x="0" y="5" text-anchor="middle">M</text><g transform="rotate(${((s.ang || 0) % 360).toFixed(1)})"><path class="sy" d="M0-12V-19"/></g>` },
+  ac: { name: 'AC source', cat: 'Power', pre: 'AC', terms: two('A', 'B', 'live', 'return'), props: [pr('V', 'Voltage (RMS)', 'V', 1, 230, 1, 12), pr('f', 'Frequency', 'Hz', 10, 400, 1, 50)],
+    desc: 'Sine-wave source. Readings show the instantaneous value.', model: 'Peak = RMS x 1.414, in series with 0.1 ' + OHM + '.',
+    draw: () => '<path class="sy" d="M-40 0H-18M18 0H40"/><circle class="sy" r="18"/><path class="sy" d="M-10 0C-6-10-2-10 0 0S6 10 10 0"/>' },
+  diode: { name: 'Diode', cat: 'Semiconductors', pre: 'D', terms: two('A', 'K', 'anode', 'cathode'), props: [pr('Vf', 'Forward voltage', 'V', .2, 1.2, .05, .7), pr('I', 'Maximum current', 'A', .1, 10, .1, 1), pr('Vr', 'Reverse voltage rating', 'V', 20, 1000, 10, 100)],
+    desc: 'Conducts from anode to cathode only. Fails short above its reverse rating and open if overloaded.', model: 'Shockley: I = Is x (exp(V / (n x 25.85 mV)) - 1), solved by Newton iteration.',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-10M10 0H40M-10-12L10 0L-10 12ZM10-12V12"/>${X(s)}` },
+  zener: { name: 'Zener diode', cat: 'Semiconductors', pre: 'DZ', terms: two('A', 'K', 'anode', 'cathode'), props: [pr('Vz', 'Zener voltage', 'V', 2.7, 24, .1, 5.1), pr('P', 'Power rating', 'W', .25, 5, .25, .5)],
+    desc: 'Acts as a normal diode forwards and holds about Vz in reverse. Burns out above its power rating.', model: 'Forward diode plus a sharp reverse knee at Vz (5 mA at the knee).',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-10M10 0H40M-10-12L10 0L-10 12ZM10-12V12M10-12L15-16M10 12L5 16"/>${X(s)}` },
+  led: { name: 'LED', cat: 'Lamps', pre: 'LED', terms: two('A', 'K', 'anode', 'cathode'), props: [pr('Vf', 'Forward voltage', 'V', 1.6, 3.4, .1, 2), pr('I', 'Maximum current', 'mA', 5, 50, 1, 20)],
+    desc: 'Diode that lights with current. Needs a series resistor. Colour follows its forward voltage: red, green, blue.', model: 'Diode with n = 2; brightness = current / maximum.',
+    draw: (p, s) => `<circle r="24" fill="${p.p.Vf < 2.05 ? '#FF4D4D' : p.p.Vf < 2.6 ? '#3DDC97' : '#6EA8FF'}" opacity="${((s.lit || 0) * .75).toFixed(2)}"/><path class="sy" d="M-40 0H-10M10 0H40M-10-12L10 0L-10 12ZM10-12V12M2-16L10-24M8-16L16-24"/>${X(s)}` },
+  npn: { name: 'NPN transistor', cat: 'Semiconductors', pre: 'Q', terms: T([['B', -40, 0, 'base'], ['C', 20, -20, 'collector'], ['E', 20, 20, 'emitter']]), props: [pr('beta', 'Current gain (beta)', '', 20, 500, 5, 100), pr('Icmax', 'Maximum collector current', 'A', .1, 5, .1, .8)],
+    desc: 'Base current of about Ic / beta lets collector current flow. With zero base current it is off.', model: 'Ebers-Moll with Is = 1e-14 A and reverse beta 2, solved by Newton iteration.',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-10M-10-16V16M-10-6L20-20M-10 6L20 20"/><path class="dot" d="M20 20L11 18L16 11Z"/>${X(s)}` },
+  pnp: { name: 'PNP transistor', cat: 'Semiconductors', pre: 'Q', terms: T([['B', -40, 0, 'base'], ['C', 20, -20, 'collector'], ['E', 20, 20, 'emitter']]), props: [pr('beta', 'Current gain (beta)', '', 20, 500, 5, 100), pr('Icmax', 'Maximum collector current', 'A', .1, 5, .1, .8)],
+    desc: 'Turns on when the base is pulled below the emitter. The emitter is usually the positive side.', model: 'Ebers-Moll with reversed polarity, same parameters as the NPN.',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-10M-10-16V16M-10-6L20-20M-10 6L20 20"/><path class="dot" d="M-10 6L-1 8L-5 15Z"/>${X(s)}` },
+  transformer: { name: 'Transformer', cat: 'Transformers', pre: 'T', terms: T([['P1', -40, -20, 'primary'], ['P2', -40, 20, 'primary'], ['S1', 40, -20, 'secondary'], ['S2', 40, 20, 'secondary']]),
+    props: [pr('k', 'Turns ratio (secondary / primary)', '', .1, 10, .05, .5), pr('Rp', 'Primary winding resistance', OHM, .1, 20, .1, 1), pr('Rs', 'Secondary winding resistance', OHM, .1, 20, .1, .5), pr('Lm', 'Magnetising inductance', 'H', .1, 20, .1, 2), pr('VA', 'Power rating', 'VA', 1, 200, 1, 20)],
+    desc: 'Passes AC between isolated windings. DC on the primary only heats the winding, and it burns out.', model: 'Ideal ratio plus winding resistances and a magnetising inductance across the primary.',
+    draw: (p, s) => `<path class="sy" d="M-40-20H-20M-40 20H-20M20-20H40M20 20H40M-20-20a5 5 0 0 1 0 10a5 5 0 0 1 0 10a5 5 0 0 1 0 10a5 5 0 0 1 0 10M20-20a5 5 0 0 0 0 10a5 5 0 0 0 0 10a5 5 0 0 0 0 10a5 5 0 0 0 0 10M-4-22V22M4-22V22"/><circle class="dot" cx="-30" cy="-12" r="2"/><circle class="dot" cx="30" cy="-12" r="2"/>${X(s)}` },
 };
 const defaults = t => Object.fromEntries([...(PARTS[t].props || []).map(o => [o.k, o.def]), ...Object.entries(PARTS[t].init || {})]);
 
-// Time-stepped circuit simulation (backward Euler). Wires and junctions merge into nodes; each part stamps a resistor, source or companion model.
+// Time-stepped circuit simulation (backward Euler, Newton iteration for semiconductors).
+// Wires and junctions merge into nodes; each part stamps resistors, sources or companion models.
 const DT = 0.002, OFF = 1e9;
+const VT = 0.02585, ISZ = 5e-3, BIS = 1e-14, SRC = ['battery', 'supply', 'ac'], NL = { diode: 1, zener: 1, led: 1, npn: 1, pnp: 1 };
+const ex = x => Math.exp(Math.min(x, 40)), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+// SPICE-style junction voltage limiting keeps Newton iteration from overshooting the exponential.
+function lim(vn, vo, is, n) {
+  const vt = n * VT, vc = vt * Math.log(vt / (Math.SQRT2 * is));
+  if (vn > vc && Math.abs(vn - vo) > 2 * vt) { if (vo > 0) { const a = (vn - vo) / vt; vn = a > 0 ? vo + vt * (2 + Math.log(a - 2)) : vo - vt * (2 + Math.log(2 - a)); } else vn = vt * Math.log(vn / vt); }
+  return vn;
+}
+const dprm = p => { const n = p.type === 'led' ? 2 : 1.5, vf = p.type === 'zener' ? .7 : p.p.Vf; return { n, is: 0.02 / (Math.exp(vf / (n * VT)) - 1) }; };
+const dcur = (p, vd) => { const { n, is } = dprm(p); let i = is * (ex(vd / (n * VT)) - 1); if (p.type === 'zener') i -= ISZ * ex(-(vd + p.p.Vz) / VT); return i; };
 function createSim(parts, wires) {
   const par = new Map(), find = x => { if (!par.has(x)) par.set(x, x); let r = x; while (par.get(r) !== r) r = par.get(r); return r; };
   const uni = (a, b) => par.set(find(a), find(b));
   parts.forEach(p => PARTS[p.type].terms.forEach(t => find(p.id + '.' + t.n)));
   wires.forEach(w => uni(w.a, w.b));
   parts.filter(p => p.type === 'junction').forEach(p => PARTS.junction.terms.forEach(t => uni(p.id + '.' + t.n, p.id + '.N')));
-  const gp = parts.find(p => p.type === 'ground'), src = parts.find(p => p.type === 'battery' || p.type === 'supply');
-  if (!src) return { err: 'Add a battery or power supply to run the circuit.' };
-  const idx = new Map([[find(gp ? gp.id + '.G' : src.id + '.-'), 0]]); let N = 1;
+  const gp = parts.find(p => p.type === 'ground'), src = parts.find(p => SRC.includes(p.type));
+  if (!src) return { err: 'Add a battery, power supply or AC source to run the circuit.' };
+  const idx = new Map([[find(gp ? gp.id + '.G' : src.id + (src.type === 'ac' ? '.B' : '.-')), 0]]); let N = 1;
   const tn = {}; parts.forEach(p => { tn[p.id] = PARTS[p.type].terms.map(t => { const r = find(p.id + '.' + t.n); if (!idx.has(r)) idx.set(r, N++); return idx.get(r); }); });
-  const mid = {}; parts.forEach(p => { if (['battery', 'supply', 'capacitor', 'motor'].includes(p.type)) mid[p.id] = N++; });
-  const st = {}; parts.forEach(p => { st[p.id] = { vc: 0, heat: 0, h: 0, over: 0, w: 0, ang: 0, failed: false, tripped: false, off: false }; });
-  const reads = {}, events = [], ke = q => q.V / (q.rpm * Math.PI / 30);
+  const mid = {}; parts.forEach(p => { if ([...SRC, 'capacitor', 'motor'].includes(p.type)) mid[p.id] = N++; else if (p.type === 'transformer') mid[p.id] = [N++, N++]; });
+  const st = {}; parts.forEach(p => { st[p.id] = { vc: 0, heat: 0, h: 0, over: 0, w: 0, ang: 0, il: 0, lit: 0, vj: [0, 0], failed: false, mode: 'open', tripped: false, off: false }; });
+  const hasNL = parts.some(p => NL[p.type]), reads = {}, events = [], ke = q => q.V / (q.rpm * Math.PI / 30); let t = 0;
   const closedOf = p => (p.type === 'pushbutton' ? !!p.held : p.type === 'breaker' ? p.p.closed && !st[p.id].tripped : !!p.p.closed);
   const note = (p, m) => events.push(p.label + ' ' + m);
-  function step() {
-    const els = [], rr = {}, vi = {}; let nv = 0;
+  function build() {
+    const els = [], rr = {}, vi = {}, ti = {}; let nv = 0, nt = 0;
     const R = (a, b, r) => els.push({ t: 'R', a, b, r }), R2 = (p, a, b, r) => { rr[p.id] = r; R(a, b, r); }, V = (p, a, b, v) => { vi[p.id] = nv++; els.push({ t: 'V', a, b, v }); };
     parts.forEach(p => {
       const [a, b] = tn[p.id], q = p.p, s = st[p.id], m = mid[p.id];
       switch (p.type) {
         case 'battery': V(p, m, b, q.V); R(a, m, q.Ri); break;
+        case 'ac': V(p, m, b, q.V * Math.SQRT2 * Math.sin(2 * Math.PI * q.f * t)); R(a, m, 0.1); break;
         case 'supply': if (s.off) R(a, b, OFF); else { V(p, m, b, q.V); R(a, m, 0.05); } break;
         case 'resistor': R2(p, a, b, s.failed ? OFF : q.R); break;
         case 'capacitor': { R(a, m, q.esr); if (s.failed) R(m, b, 0.1); else { const g = q.C * 1e-6 / DT; R(m, b, 1 / g); els.push({ t: 'I', a: m, b, i: -g * s.vc }); } break; }
@@ -210,17 +252,56 @@ function createSim(parts, wires) {
         case 'switch': case 'pushbutton': case 'breaker': R2(p, a, b, closedOf(p) ? 0.002 : OFF); break;
         case 'fuse': R2(p, a, b, s.failed ? OFF : 0.02); break;
         case 'motor': R(a, m, q.Ra); V(p, m, b, s.w * ke(q)); break;
+        case 'diode': case 'zener': case 'led': {
+          if (s.failed) { R2(p, a, b, s.mode === 'short' ? 0.1 : OFF); break; }
+          const { n, is } = dprm(p), vd = s.vj[0], e = ex(vd / (n * VT)); let id = is * (e - 1), g = is / (n * VT) * e;
+          if (p.type === 'zener') { const er = ex(-(vd + q.Vz) / VT); id -= ISZ * er; g += ISZ / VT * er; }
+          R(a, b, 1 / (g + 1e-12)); els.push({ t: 'I', a, b, i: id - g * vd }); break;
+        }
+        case 'npn': case 'pnp': {
+          if (s.failed) break;
+          const [bn, cn, en] = tn[p.id], sg = p.type === 'npn' ? 1 : -1, [vbe, vbc] = s.vj, bf = q.beta, br = 2, eE = ex(vbe / VT), eC = ex(vbc / VT);
+          const g1 = BIS / bf / VT * eE, i1 = BIS / bf * (eE - 1), g2 = BIS / br / VT * eC, i2 = BIS / br * (eC - 1);
+          R(bn, en, 1 / (g1 + 1e-12)); els.push({ t: 'I', a: bn, b: en, i: sg * (i1 - g1 * vbe) });
+          R(bn, cn, 1 / (g2 + 1e-12)); els.push({ t: 'I', a: bn, b: cn, i: sg * (i2 - g2 * vbc) });
+          const gE = BIS / VT * eE, gC = BIS / VT * eC;
+          els.push({ t: 'G', a: cn, b: en, c: bn, d: en, g: gE }, { t: 'G', a: cn, b: en, c: bn, d: cn, g: -gC }, { t: 'I', a: cn, b: en, i: sg * BIS * (eE - eC) - gE * sg * vbe + gC * sg * vbc });
+          break;
+        }
+        case 'transformer': {
+          const [p1, p2, s1, s2] = tn[p.id], [mp, ms] = m;
+          if (s.failed) { R(p1, p2, OFF); R(s1, s2, OFF); break; }
+          const g = DT / q.Lm; R(p1, mp, q.Rp); R(s1, ms, q.Rs); R(mp, p2, 1 / g); els.push({ t: 'I', a: mp, b: p2, i: s.il });
+          ti[p.id] = nt++; els.push({ t: 'T', p1: mp, p2, s1: ms, s2, k: q.k }); break;
+        }
       }
     });
     for (let i = 1; i < N; i++) R(i, 0, OFF);
-    const sol = solve(N, els), Vn = sol.v;
+    return { els, rr, vi, ti };
+  }
+  function step() {
+    let bd, sol, Vn;
+    for (let it = 0; it < (hasNL ? 60 : 1); it++) {
+      bd = build(); sol = solve(N, bd.els); Vn = sol.v; let ok = true;
+      parts.forEach(p => {
+        const s = st[p.id]; if (s.failed || !NL[p.type]) return; const [x, y, z] = tn[p.id];
+        let nv;
+        if (p.type === 'npn' || p.type === 'pnp') { const sg = p.type === 'npn' ? 1 : -1; nv = [lim(sg * (Vn[x] - Vn[z]), s.vj[0], BIS, 1), lim(sg * (Vn[x] - Vn[y]), s.vj[1], BIS, 1)]; }
+        else { const { n, is } = dprm(p); nv = [cl(lim(Vn[x] - Vn[y], s.vj[0], is, n), s.vj[0] - 1, s.vj[0] + 1), 0]; }
+        if (Math.abs(nv[0] - s.vj[0]) > 1e-4 || Math.abs(nv[1] - s.vj[1]) > 1e-4) ok = false;
+        s.vj = nv;
+      });
+      if (ok) break;
+    }
+    const { rr, vi, ti } = bd;
     parts.forEach(p => {
-      const [a, b] = tn[p.id], q = p.p, s = st[p.id], m = mid[p.id], v = Vn[a] - Vn[b]; let i = 0;
-      if (p.type === 'battery' || p.type === 'supply') i = vi[p.id] === undefined ? 0 : -sol.iv[vi[p.id]];
+      const [a, b] = tn[p.id], q = p.p, s = st[p.id], m = mid[p.id], v = Vn[a] - Vn[b]; let i = 0, x = {};
+      if (SRC.includes(p.type)) i = vi[p.id] === undefined ? 0 : -sol.iv[vi[p.id]];
       else if (p.type === 'motor') i = sol.iv[vi[p.id]];
       else if (p.type === 'capacitor') i = (Vn[a] - Vn[m]) / q.esr;
+      else if (p.type === 'diode' || p.type === 'zener' || p.type === 'led') i = s.failed ? v / rr[p.id] : dcur(p, v);
       else if (rr[p.id]) i = v / rr[p.id];
-      const pw = v * i;
+      let pw = v * i;
       switch (p.type) {
         case 'supply': if (!s.off && Math.abs(i) > q.lim) { s.off = true; note(p, 'overloaded and shut off'); } break;
         case 'resistor': s.over = Math.max(0, s.over + (pw > 2 * q.P ? 1 : pw > q.P ? .15 : -.5) * DT); if (!s.failed && s.over > 1) { s.failed = true; note(p, 'burned out'); } break;
@@ -229,9 +310,36 @@ function createSim(parts, wires) {
         case 'fuse': s.h = Math.max(0, s.h + (i * i / (q.I * q.I) - 1) * DT / .5); if (!s.failed && s.h > 1) { s.failed = true; note(p, 'blew'); } break;
         case 'breaker': s.h = Math.max(0, s.h + (i * i / (q.I * q.I) - 1) * DT); if (!s.tripped && p.p.closed && (s.h > 1 || Math.abs(i) > 8 * q.I)) { s.tripped = true; note(p, 'tripped'); } break;
         case 'motor': { const tl = q.load / 100 * 0.05 * Math.tanh(s.w / 5); s.w += (ke(q) * i - 0.00002 * s.w - tl) / 0.0005 * DT; s.ang += s.w * DT * 180 / Math.PI; break; }
+        case 'diode': case 'led': case 'zener': {
+          const imax = p.type === 'led' ? q.I / 1000 : p.type === 'diode' ? q.I : 0;
+          if (p.type === 'led') s.lit = Math.max(0, i) / imax;
+          if (s.failed) break;
+          if (p.type === 'zener') s.over = Math.max(0, s.over + (Math.abs(pw) > 2 * q.P ? 1 : Math.abs(pw) > q.P ? .15 : -.5) * DT);
+          else s.over = Math.max(0, s.over + (i > 2 * imax ? 1 : i > imax ? .2 : -.5) * DT);
+          if (p.type === 'diode' && v < -q.Vr) { s.failed = true; s.mode = 'short'; note(p, 'broke down (reverse voltage)'); }
+          else if (s.over > 1) { s.failed = true; s.mode = 'open'; note(p, 'burned out'); }
+          break;
+        }
+        case 'npn': case 'pnp': {
+          const [bn, cn, en] = tn[p.id], sg = p.type === 'npn' ? 1 : -1, [vbe, vbc] = s.vj, eE = ex(vbe / VT), eC = ex(vbc / VT);
+          const ic = s.failed ? 0 : sg * (BIS * (eE - eC) - BIS / 2 * (eC - 1)), ib = s.failed ? 0 : sg * (BIS / q.beta * (eE - 1) + BIS / 2 * (eC - 1));
+          i = ic; pw = (Vn[cn] - Vn[en]) * ic + (Vn[bn] - Vn[en]) * ib; x = { ib }; x.v = Vn[cn] - Vn[en];
+          s.over = Math.max(0, s.over + (Math.abs(ic) > 1.5 * q.Icmax ? 1 : -.5) * DT); if (!s.failed && s.over > .5) { s.failed = true; note(p, 'burned out'); }
+          break;
+        }
+        case 'transformer': {
+          const [p1, p2, s1, s2] = tn[p.id], [mp, ms] = m, g = DT / q.Lm;
+          if (s.failed) { x = { v: 0, v2: 0, i2: 0 }; i = 0; pw = 0; break; }
+          i = (Vn[p1] - Vn[mp]) / q.Rp; const i2 = (Vn[ms] - Vn[s1]) / q.Rs; s.il += g * (Vn[mp] - Vn[p2]);
+          x = { v: Vn[p1] - Vn[p2], v2: Vn[s1] - Vn[s2], i2 }; pw = x.v * i;
+          const loss = i * i * q.Rp + i2 * i2 * q.Rs, thr = q.VA * 0.15;
+          s.over = Math.max(0, s.over + (loss > 4 * thr ? 3 : loss > thr ? 1 : -.5) * DT); if (s.over > 1) { s.failed = true; note(p, 'burned out (overload or DC on the primary)'); }
+          break;
+        }
       }
-      reads[p.id] = { v, i, p: pw };
+      reads[p.id] = { v, i, p: pw, ...x };
     });
+    t += DT;
   }
   return { st, reads, events, step, closedOf };
 }
@@ -401,7 +509,7 @@ function repaint() {
   const w = document.getElementById('world'); if (!w) { sim = null; return; }
   let s = '';
   B.wires.forEach((k, i) => { const a = tp(k.a), b = tp(k.b), mx = snap((a[0] + b[0]) / 2), d = `M${a[0]} ${a[1]}H${mx}V${b[1]}H${b[0]}`; s += `<path class="wr${sel?.k === 'w' && sel.i === i ? ' sl' : ''}" d="${d}"/><path class="wh" data-w="${i}" d="${d}"/>`; });
-  B.parts.forEach(p => { const on = sel?.k === 'p' && sel.id === p.id; s += `<g transform="translate(${p.x} ${p.y})"><g transform="rotate(${p.r * 90})">${on ? '<rect class="sel" x="-38" y="-32" width="76" height="64" rx="8"/>' : ''}<rect class="hit" data-p="${p.id}" x="-34" y="-24" width="68" height="48"/>${PARTS[p.type].draw(p, sim?.st[p.id] || {})}</g><text class="lbl" y="-36" text-anchor="middle">${p.label}</text></g>`; });
+  B.parts.forEach(p => { const on = sel?.k === 'p' && sel.id === p.id; s += `<g transform="translate(${p.x} ${p.y})"><g transform="rotate(${p.r * 90})">${on ? '<rect class="sel" x="-38" y="-32" width="76" height="64" rx="8"/>' : ''}<rect class="hit" data-p="${p.id}" x="-34" y="-24" width="68" height="48"/>${PARTS[p.type].draw(p, sim?.st[p.id] || {})}</g><text class="lbl" x="${p.r % 2 ? 46 : 0}" y="${p.r % 2 ? 4 : -36}" text-anchor="${p.r % 2 ? 'start' : 'middle'}">${p.label}</text></g>`; });
   B.parts.forEach(p => PARTS[p.type].terms.forEach(t => { const id = p.id + '.' + t.n, c = tp(id), used = B.wires.some(k => k.a === id || k.b === id); s += `<circle class="tm${used ? ' on' : ''}" cx="${c[0]}" cy="${c[1]}" r="5"/><circle class="th" data-t="${id}" cx="${c[0]}" cy="${c[1]}" r="14"/>`; }));
   if (drag?.k === 'wire' && drag.pt) { const a = tp(drag.from); s += `<path class="wr sl" d="M${a[0]} ${a[1]}L${drag.pt[0]} ${drag.pt[1]}" stroke-dasharray="5 4"/>`; }
   w.innerHTML = s;
@@ -423,6 +531,9 @@ function readings() {
   const t = [['Voltage', r.v.toFixed(2) + ' V'], ['Current', r.i.toFixed(3) + ' A'], ['Power', r.p.toFixed(2) + ' W']];
   if (s.failed || s.tripped || s.off) t.push(['Status', s.tripped ? 'Tripped' : s.off ? 'Shut off' : 'Failed']);
   if (p.type === 'motor') t.push(['Speed', Math.round(s.w * 30 / Math.PI) + ' rpm']);
+  if (r.v2 !== undefined) t.push(['Secondary voltage', r.v2.toFixed(2) + ' V'], ['Secondary current', r.i2.toFixed(3) + ' A']);
+  if (p.type === 'led') t.push(['Brightness', Math.round(Math.min(1, s.lit) * 100) + '%']);
+  if (r.ib !== undefined) t.push(['Base current', (r.ib * 1000).toFixed(2) + ' mA']);
   if (p.type === 'bulb') t.push(['Brightness', Math.round(Math.min(1, s.heat) * 100) + '%']);
   if (p.type === 'capacitor') t.push(['Charge voltage', s.vc.toFixed(2) + ' V']);
   el.innerHTML = t.map(([a, b]) => `<div class="t"><span>${a}</span><b>${b}</b></div>`).join('');
