@@ -54,20 +54,29 @@ input[type=text]{width:100%;min-height:44px;padding:0 12px;border-radius:8px;bor
 @media(min-width:900px){#app{grid-template-columns:220px 1fr}#top{grid-column:1/-1}
 #nav{position:sticky;top:67px;height:calc(100dvh - 67px);flex-direction:column;justify-content:flex-start;border-top:0;border-right:1px solid var(--line);padding:12px;gap:4px}
 #nav a{flex:none;flex-direction:row;gap:12px;font-size:.95rem;padding:12px;min-height:48px}#view{padding-bottom:32px}#toasts{bottom:24px}}
+
+#stage{touch-action:none;width:100%;display:block;background:var(--panel);border-radius:10px;border:1px solid var(--line);user-select:none;-webkit-user-select:none}
+.sy{fill:none;stroke:var(--tx);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.sy.bd,.bd{stroke:var(--bad)}.dot{fill:var(--tx)}.hit{fill:transparent;cursor:grab}
+.tm{fill:var(--bg);stroke:var(--cy);stroke-width:2}.tm.on{fill:var(--cy)}.th{fill:transparent;cursor:crosshair}
+.wr{fill:none;stroke:var(--mu);stroke-width:3;stroke-linejoin:round}.wr.sl{stroke:var(--cy)}.wh{fill:none;stroke:transparent;stroke-width:16}
+.sel{fill:none;stroke:var(--amb);stroke-width:1.5;stroke-dasharray:4 3}.gdot{fill:var(--line)}svg .lbl{fill:var(--mu);font:11px var(--m)}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}.card h3{font-size:1rem}.card p{font-size:.88rem;color:var(--mu);margin:4px 0}.sym{width:100%;height:70px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tools .btn{display:inline-flex;align-items:center;gap:6px}
+#stage g g *{pointer-events:none}#stage g g .hit{pointer-events:all}
 </style>
 </head>
 <body>
 <div id="app"><header id="top"></header><nav id="nav" aria-label="Main"></nav><main id="view" tabindex="-1"></main></div>
 <div id="toasts" role="status" aria-live="polite"></div>
 <p id="boot" style="padding:24px;font:16px system-ui;color:#93A0C9">Loading Electric Simulator...</p><script>addEventListener("error",function(e){var b=document.getElementById("boot");if(b)b.textContent="Electric Simulator could not start: "+e.message})</script><noscript>Electric Simulator needs JavaScript.</noscript>
-<script type="module">const scr = { home: null, missions: null, lab: null, progress: null, profile: null, settings: null };
-// Modified nodal analysis for DC circuits. Node 0 is ground.
+<script type="module">// Modified nodal analysis for DC circuits. Node 0 is ground.
 // els: {t:'V',a,b,v} (a is +) or {t:'R',a,b,r}. Returns node voltages v[] and source currents iv[] (negative = delivering).
 function solve(nodes, els) {
   const n = nodes - 1, vs = els.filter(e => e.t === 'V'), N = n + vs.length;
   const A = Array.from({ length: N }, () => new Array(N + 1).fill(0));
   const add = (i, j, x) => { if (i && j) A[i - 1][j - 1] += x; };
   els.filter(e => e.t === 'R').forEach(e => { const g = 1 / e.r; add(e.a, e.a, g); add(e.b, e.b, g); add(e.a, e.b, -g); add(e.b, e.a, -g); });
+  els.filter(e => e.t === 'I').forEach(e => { if (e.a) A[e.a - 1][N] -= e.i; if (e.b) A[e.b - 1][N] += e.i; });
   vs.forEach((e, k) => { const r = n + k; if (e.a) { A[r][e.a - 1] += 1; A[e.a - 1][r] += 1; } if (e.b) { A[r][e.b - 1] -= 1; A[e.b - 1][r] -= 1; } A[r][N] = e.v; });
   for (let c = 0; c < N; c++) {
     let p = c; for (let r = c + 1; r < N; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
@@ -126,6 +135,107 @@ function draw(kind, V, R, m) {
   return s + `<rect class="bg" x="28" y="88" width="24" height="34"/><path class="bat" d="M26 98H54M33 112H47"/><text x="60" y="108">${V} V</text></svg>`;
 }
 
+// Component catalogue: terminals, adjustable properties, symbols and the model each part uses.
+const T = a => a.map(([n, x, y, d]) => ({ n, x, y, d }));
+const two = (a, b, da, db) => T([[a, -40, 0, da], [b, 40, 0, db]]);
+const pr = (k, l, u, min, max, step, def) => ({ k, l, u, min, max, step, def });
+const X = s => (s.failed ? '<path class="sy bd" d="M-14-14L14 14M-14 14L14-14"/>' : '');
+const sw = (closed, bad) => `<path class="sy" d="M-40 0H-18M18 0H40"/><circle class="dot" cx="-18" cy="0" r="3"/><circle class="dot" cx="18" cy="0" r="3"/><path class="sy${bad ? ' bd' : ''}" d="${closed ? 'M-18 0H18' : 'M-18 0L14-16'}"/>`;
+const OHM = '\u03A9';
+const PARTS = {
+  battery: { name: 'Battery', cat: 'Power', pre: 'B', terms: two('+', '-', 'positive', 'negative'), props: [pr('V', 'Voltage', 'V', 1.5, 48, .5, 12), pr('Ri', 'Internal resistance', OHM, .01, 5, .01, .1)],
+    desc: 'Chemical source. Its terminal voltage falls as the current it supplies rises.', model: 'Ideal source V in series with Ri.',
+    draw: () => '<path class="sy" d="M-40 0H-6M-6-14V14M6-8V8M6 0H40"/><text class="lbl" x="-28" y="-6">+</text>' },
+  supply: { name: 'DC power supply', cat: 'Power', pre: 'PS', terms: two('+', '-', 'positive', 'negative'), props: [pr('V', 'Output voltage', 'V', 0, 48, .5, 12), pr('lim', 'Current limit', 'A', .1, 10, .1, 3)],
+    desc: 'Bench supply. It shuts off if its output current passes the limit; press Run again to restart it.', model: 'Source V behind 0.05 ' + OHM + '; latches off at the limit.',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-18M18 0H40"/><circle class="sy${s.off ? ' bd' : ''}" r="18"/><text class="lbl" x="0" y="4" text-anchor="middle">DC</text><text class="lbl" x="-30" y="-6">+</text>` },
+  resistor: { name: 'Resistor', cat: 'Passive', pre: 'R', terms: two('A', 'B'), props: [pr('R', 'Resistance', OHM, 1, 1000, 1, 100), pr('P', 'Power rating', 'W', .25, 10, .25, .5)],
+    desc: 'Opposes current. It burns out open if it dissipates well over its power rating for about a second.', model: 'I = V / R, P = V x I.',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-20M20 0H40"/><rect class="sy" x="-20" y="-7" width="40" height="14"/>${X(s)}` },
+  capacitor: { name: 'Capacitor', cat: 'Passive', pre: 'C', terms: two('A', 'B'), props: [pr('C', 'Capacitance', '\u00B5F', 1, 4700, 1, 100), pr('esr', 'Series resistance (ESR)', OHM, .01, 5, .01, .1), pr('rate', 'Voltage rating', 'V', 6.3, 100, .1, 25)],
+    desc: 'Stores charge and blocks steady DC. It fails short if its voltage rating is exceeded.', model: 'Backward Euler: I = C x dV/dt, in series with ESR.',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-5M-5-14V14M5-14V14M5 0H40"/>${X(s)}` },
+  bulb: { name: 'Bulb', cat: 'Lamps', pre: 'L', terms: two('A', 'B'), props: [pr('V', 'Rated voltage', 'V', 3, 24, .5, 12), pr('W', 'Rated power', 'W', 1, 60, 1, 5)],
+    desc: 'Tungsten filament. Cold resistance is about 8% of hot, so switch-on current surges. It burns out above 130% of rated voltage.', model: 'R = (V\u00B2/W) x (0.08 + 0.92 x heat).',
+    draw: (p, s) => `<circle r="27" fill="#FFB020" opacity="${((s.heat || 0) * .6).toFixed(2)}"/><path class="sy" d="M-40 0H-16M16 0H40"/><circle class="sy" r="16"/><path class="sy" d="M-11-11L11 11M-11 11L11-11"/>${X(s)}` },
+  switch: { name: 'Switch', cat: 'Switching', pre: 'S', terms: two('A', 'B'), props: [], init: { closed: false }, tap: true,
+    desc: 'Manual contacts. Tap it on the workbench to open or close.', model: '2 m' + OHM + ' closed, open circuit when open.', draw: p => sw(p.p.closed) },
+  pushbutton: { name: 'Push button', cat: 'Switching', pre: 'PB', terms: two('A', 'B'), props: [], init: {},
+    desc: 'Normally open. It closes only while you hold it down on the workbench.', model: '2 m' + OHM + ' while held, otherwise open.',
+    draw: p => `<path class="sy" d="M-40 0H-16M16 0H40"/><path class="sy" d="M-16 ${p.held ? 0 : -8}H16M0-26V${p.held ? -8 : -16}M-8-26H8"/>` },
+  fuse: { name: 'Fuse', cat: 'Protection', pre: 'F', terms: two('A', 'B'), props: [pr('I', 'Rated current', 'A', .1, 20, .1, 2)],
+    desc: 'Blows when current stays above its rating, faster the higher it goes. Run again to fit a new one.', model: '20 m' + OHM + '; blows when the heat integral of (I/Irated)\u00B2 - 1 passes 1.',
+    draw: (p, s) => `<path class="sy${s.failed ? ' bd' : ''}" d="${s.failed ? 'M-40 0H-20M20 0H40M-20 0H-6M6 0H20' : 'M-40 0H40'}"/><rect class="sy${s.failed ? ' bd' : ''}" x="-20" y="-6" width="40" height="12"/>` },
+  breaker: { name: 'Circuit breaker', cat: 'Protection', pre: 'CB', terms: two('A', 'B'), props: [pr('I', 'Trip current', 'A', .5, 30, .5, 5)], init: { closed: true }, tap: true,
+    desc: 'Thermal-magnetic breaker. It trips on sustained overload, or at once above 8 times its rating. Tap it to reset and close.', model: '2 m' + OHM + ' closed; thermal heat integral plus a magnetic trip.',
+    draw: (p, s) => sw(p.p.closed && !s.tripped, s.tripped) + `<rect class="sy${s.tripped ? ' bd' : ''}" x="-12" y="-28" width="24" height="10" rx="2"/>` },
+  junction: { name: 'Connector block', cat: 'Connectors', pre: 'J', terms: T([['N', 0, -20, 'top'], ['E', 20, 0, 'right'], ['S', 0, 20, 'bottom'], ['W', -20, 0, 'left']]), props: [],
+    desc: 'Four-way junction. All four terminals are one electrical node.', model: 'Zero resistance between all terminals.', draw: () => '<path class="sy" d="M-20 0H20M0-20V20"/><circle class="dot" r="5"/>' },
+  ground: { name: 'Ground', cat: 'Connectors', pre: 'GND', terms: T([['G', 0, -20, 'reference']]), props: [],
+    desc: 'The 0 V reference. It is optional: without one, the first source\'s negative terminal is used.', model: 'Fixes that node at 0 V.', draw: () => '<path class="sy" d="M0-20V0M-14 0H14M-9 6H9M-4 12H4"/>' },
+  motor: { name: 'DC motor', cat: 'Motors', pre: 'M', terms: two('A', 'B', 'armature +', 'armature -'), props: [pr('V', 'Rated voltage', 'V', 3, 24, .5, 12), pr('rpm', 'No-load speed', 'rpm', 500, 6000, 100, 3000), pr('Ra', 'Armature resistance', OHM, .5, 10, .1, 2), pr('load', 'Load torque', '%', 0, 100, 1, 0)],
+    desc: 'Permanent-magnet motor. Back-EMF rises with speed, so current drops as it spins up. Swap the wires to reverse it.', model: 'Ra in series with Ke x speed; J x d(speed)/dt = Kt x I - load - friction.',
+    draw: (p, s) => `<path class="sy" d="M-40 0H-20M20 0H40"/><circle class="sy" r="20"/><text class="lbl" x="0" y="5" text-anchor="middle">M</text><g transform="rotate(${((s.ang || 0) % 360).toFixed(1)})"><path class="sy" d="M0-12V-19"/></g>` },
+};
+const defaults = t => Object.fromEntries([...(PARTS[t].props || []).map(o => [o.k, o.def]), ...Object.entries(PARTS[t].init || {})]);
+
+// Time-stepped circuit simulation (backward Euler). Wires and junctions merge into nodes; each part stamps a resistor, source or companion model.
+const DT = 0.002, OFF = 1e9;
+function createSim(parts, wires) {
+  const par = new Map(), find = x => { if (!par.has(x)) par.set(x, x); let r = x; while (par.get(r) !== r) r = par.get(r); return r; };
+  const uni = (a, b) => par.set(find(a), find(b));
+  parts.forEach(p => PARTS[p.type].terms.forEach(t => find(p.id + '.' + t.n)));
+  wires.forEach(w => uni(w.a, w.b));
+  parts.filter(p => p.type === 'junction').forEach(p => PARTS.junction.terms.forEach(t => uni(p.id + '.' + t.n, p.id + '.N')));
+  const gp = parts.find(p => p.type === 'ground'), src = parts.find(p => p.type === 'battery' || p.type === 'supply');
+  if (!src) return { err: 'Add a battery or power supply to run the circuit.' };
+  const idx = new Map([[find(gp ? gp.id + '.G' : src.id + '.-'), 0]]); let N = 1;
+  const tn = {}; parts.forEach(p => { tn[p.id] = PARTS[p.type].terms.map(t => { const r = find(p.id + '.' + t.n); if (!idx.has(r)) idx.set(r, N++); return idx.get(r); }); });
+  const mid = {}; parts.forEach(p => { if (['battery', 'supply', 'capacitor', 'motor'].includes(p.type)) mid[p.id] = N++; });
+  const st = {}; parts.forEach(p => { st[p.id] = { vc: 0, heat: 0, h: 0, over: 0, w: 0, ang: 0, failed: false, tripped: false, off: false }; });
+  const reads = {}, events = [], ke = q => q.V / (q.rpm * Math.PI / 30);
+  const closedOf = p => (p.type === 'pushbutton' ? !!p.held : p.type === 'breaker' ? p.p.closed && !st[p.id].tripped : !!p.p.closed);
+  const note = (p, m) => events.push(p.label + ' ' + m);
+  function step() {
+    const els = [], rr = {}, vi = {}; let nv = 0;
+    const R = (a, b, r) => els.push({ t: 'R', a, b, r }), R2 = (p, a, b, r) => { rr[p.id] = r; R(a, b, r); }, V = (p, a, b, v) => { vi[p.id] = nv++; els.push({ t: 'V', a, b, v }); };
+    parts.forEach(p => {
+      const [a, b] = tn[p.id], q = p.p, s = st[p.id], m = mid[p.id];
+      switch (p.type) {
+        case 'battery': V(p, m, b, q.V); R(a, m, q.Ri); break;
+        case 'supply': if (s.off) R(a, b, OFF); else { V(p, m, b, q.V); R(a, m, 0.05); } break;
+        case 'resistor': R2(p, a, b, s.failed ? OFF : q.R); break;
+        case 'capacitor': { R(a, m, q.esr); if (s.failed) R(m, b, 0.1); else { const g = q.C * 1e-6 / DT; R(m, b, 1 / g); els.push({ t: 'I', a: m, b, i: -g * s.vc }); } break; }
+        case 'bulb': R2(p, a, b, s.failed ? OFF : q.V * q.V / q.W * (0.08 + 0.92 * s.heat)); break;
+        case 'switch': case 'pushbutton': case 'breaker': R2(p, a, b, closedOf(p) ? 0.002 : OFF); break;
+        case 'fuse': R2(p, a, b, s.failed ? OFF : 0.02); break;
+        case 'motor': R(a, m, q.Ra); V(p, m, b, s.w * ke(q)); break;
+      }
+    });
+    for (let i = 1; i < N; i++) R(i, 0, OFF);
+    const sol = solve(N, els), Vn = sol.v;
+    parts.forEach(p => {
+      const [a, b] = tn[p.id], q = p.p, s = st[p.id], m = mid[p.id], v = Vn[a] - Vn[b]; let i = 0;
+      if (p.type === 'battery' || p.type === 'supply') i = vi[p.id] === undefined ? 0 : -sol.iv[vi[p.id]];
+      else if (p.type === 'motor') i = sol.iv[vi[p.id]];
+      else if (p.type === 'capacitor') i = (Vn[a] - Vn[m]) / q.esr;
+      else if (rr[p.id]) i = v / rr[p.id];
+      const pw = v * i;
+      switch (p.type) {
+        case 'supply': if (!s.off && Math.abs(i) > q.lim) { s.off = true; note(p, 'overloaded and shut off'); } break;
+        case 'resistor': s.over = Math.max(0, s.over + (pw > 2 * q.P ? 1 : pw > q.P ? .15 : -.5) * DT); if (!s.failed && s.over > 1) { s.failed = true; note(p, 'burned out'); } break;
+        case 'bulb': s.heat += (Math.min(pw / q.W, 1.6) - s.heat) * DT / .12; s.over = Math.abs(v) > 1.3 * q.V ? s.over + DT : Math.max(0, s.over - DT); if (!s.failed && s.over > .4) { s.failed = true; note(p, 'burned out'); } break;
+        case 'capacitor': if (!s.failed) { s.vc = Vn[m] - Vn[b]; if (Math.abs(s.vc) > q.rate) { s.failed = true; s.vc = 0; note(p, 'failed short (over voltage)'); } } break;
+        case 'fuse': s.h = Math.max(0, s.h + (i * i / (q.I * q.I) - 1) * DT / .5); if (!s.failed && s.h > 1) { s.failed = true; note(p, 'blew'); } break;
+        case 'breaker': s.h = Math.max(0, s.h + (i * i / (q.I * q.I) - 1) * DT); if (!s.tripped && p.p.closed && (s.h > 1 || Math.abs(i) > 8 * q.I)) { s.tripped = true; note(p, 'tripped'); } break;
+        case 'motor': { const tl = q.load / 100 * 0.05 * Math.tanh(s.w / 5); s.w += (ke(q) * i - 0.00002 * s.w - tl) / 0.0005 * DT; s.ang += s.w * DT * 180 / Math.PI; break; }
+      }
+      reads[p.id] = { v, i, p: pw };
+    });
+  }
+  return { st, reads, events, step, closedOf };
+}
+
 const KEY = 'electric-simulator.v1';
 const DEF = { name: 'Player', av: 0, xp: 0, done: {}, streak: 0, last: '', theme: 'system', motion: true };
 let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
@@ -157,7 +267,7 @@ const P = {
   home: 'M3 11l9-8 9 8M5 10v10h14V10', list: 'M4 6h16M4 12h16M4 18h10', wave: 'M2 12h4l2-6 4 12 3-9 2 3h5', chart: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', sliders: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', moon: 'M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z',
-  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7'
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7', play: 'M7 4l13 8-13 8z', stop: 'M6 6h12v12H6z', rotate: 'M20 12a8 8 0 11-3-6.2M20 4v5h-5', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11'
 };
 const ic = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 function toast(t) { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.getElementById('toasts').append(e); setTimeout(() => e.remove(), 3000); }
@@ -171,6 +281,8 @@ function ask({ title, body, ok = 'Confirm', cancel = 'Keep', danger }) {
     document.body.append(o); o.querySelector('[data-v="0"]').focus();
   });
 }
+
+const seg = a => `<div class="sw" style="margin-bottom:12px"><button class="btn" data-tab="/lab" aria-pressed="${a === 'lab'}">Missions</button><button class="btn" data-tab="/bench" aria-pressed="${a === 'bench'}">Workbench</button></div>`;
 
 const lv = id => LEVELS.find(l => l.id === id);
 const cnt = id => MISSIONS.filter(m => m.level === id && S.done[m.id]).length;
@@ -195,7 +307,7 @@ function lab(arg) {
   const st = { V: m.V, R: m.parts.map(p => p.r) };
   const sl = (id, label, v, a, unit) => `<div class="ctl"><div><label for="c${id}">${label}</label><output id="o${id}">${v} ${unit}</output></div><input id="c${id}" type="range" data-i="${id}" min="${a.min}" max="${a.max}" step="${a.step}" value="${v}"></div>`;
   const ctl = (m.vAdj ? sl('V', 'Supply voltage', st.V, m.vAdj, 'V') : '') + m.parts.map((p, i) => p.min === undefined ? '' : sl(i, p.n + ' resistance', p.r, p, '\u03A9')).join('');
-  return { t: m.title, html: `<div class="bar"><button class="ibtn" data-a="back" aria-label="Back to missions">${ic('back')}</button><div><h1>${m.title}</h1><span class="pill">${lv(m.level).name}</span></div></div><p class="lead">${m.brief}</p>
+  return { t: m.title, html: seg('lab') + `<div class="bar"><button class="ibtn" data-a="back" aria-label="Back to missions">${ic('back')}</button><div><h1>${m.title}</h1><span class="pill">${lv(m.level).name}</span></div></div><p class="lead">${m.brief}</p>
 <div class="labgrid"><div><section class="panel" id="scope"></section><section class="panel"><div class="reads" id="reads"></div></section></div>
 <div><section class="panel"><h2>Adjust</h2>${ctl}</section>
 <section class="panel"><h2>Goal</h2><p>${m.goal}</p><p class="row"><span class="chip" id="gst"></span></p><div class="row"><button class="btn ghost" data-a="reset">Reset values</button><button class="btn pri" data-a="finish" disabled>Complete mission</button></div></section></div></div>`,
@@ -257,7 +369,122 @@ function settings() {
     } };
 }
 
-const TABS = [['home', 'Home', 'home'], ['missions', 'Missions', 'list'], ['lab', 'Lab', 'wave'], ['progress', 'Progress', 'chart'], ['profile', 'Profile', 'user']];
+const BKEY = 'electric-simulator.bench.v1';
+let B = { parts: [], wires: [] }, sel = null, sim = null, raf = 0, last = 0, drag = null, pend = [];
+try { const d = JSON.parse(localStorage.getItem(BKEY)); if (d && Array.isArray(d.parts)) B = { parts: d.parts.filter(p => PARTS[p.type]), wires: d.wires || [] }; } catch {}
+const persist = () => { try { localStorage.setItem(BKEY, JSON.stringify({ parts: B.parts.map(({ id, type, label, x, y, r, p }) => ({ id, type, label, x, y, r, p })), wires: B.wires })); } catch {} };
+const queueAdd = t => pend.push(t);
+const snap = v => Math.round(v / 20) * 20, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), part = id => B.parts.find(p => p.id === id);
+function tp(tid) { const [pid, tn] = tid.split('.'), p = part(pid), t = p && PARTS[p.type].terms.find(t => t.n === tn); if (!t) return null; let [x, y] = [t.x, t.y]; for (let k = 0; k < p.r % 4; k++) [x, y] = [-y, x]; return [p.x + x, p.y + y]; }
+B.wires = B.wires.filter(w => tp(w.a) && tp(w.b));
+function addPart(type, x, y) {
+  const d = PARTS[type]; let n = 1; while (B.parts.some(q => q.id === d.pre + n)) n++;
+  const p = { id: d.pre + n, type, label: d.pre + n, x, y, r: 0, p: defaults(type) }; B.parts.push(p); return p;
+}
+function freeSpot() { for (let k = 0; k < 12; k++) { const x = 100 + (k % 3) * 140, y = 100 + Math.floor(k / 3) * 90; if (!B.parts.some(q => Math.abs(q.x - x) < 90 && Math.abs(q.y - y) < 60)) return [x, y]; } return [240, 210]; }
+function flip(p) { if (p.type === 'breaker' && sim?.st[p.id].tripped) { sim.st[p.id].tripped = false; p.p.closed = true; } else p.p.closed = !p.p.closed; }
+function stop() { sim = null; cancelAnimationFrame(raf); runUI(); repaint(); readings(); }
+function edit() { if (sim) stop(); persist(); insp(); repaint(); }
+function run() {
+  if (sim) return stop();
+  const s = createSim(B.parts, B.wires); if (s.err) return toast(s.err);
+  sim = s; last = 0; runUI(); raf = requestAnimationFrame(loop);
+}
+function loop(ts) {
+  if (!sim) return;
+  const n = Math.max(1, Math.min(30, Math.round((ts - (last || ts - 16)) / (DT * 1000)))); last = ts;
+  for (let i = 0; i < n; i++) sim.step();
+  sim.events.splice(0).forEach(m => toast(m)); repaint(); readings(); raf = requestAnimationFrame(loop);
+}
+function runUI() { const b = document.querySelector('[data-act=run]'), c = document.getElementById('runst'); if (b) b.innerHTML = ic(sim ? 'stop' : 'play') + (sim ? 'Stop' : 'Run'); if (c) { c.textContent = sim ? 'Simulating' : 'Stopped'; c.className = 'chip' + (sim ? ' ok' : ''); } }
+function repaint() {
+  const w = document.getElementById('world'); if (!w) { sim = null; return; }
+  let s = '';
+  B.wires.forEach((k, i) => { const a = tp(k.a), b = tp(k.b), mx = snap((a[0] + b[0]) / 2), d = `M${a[0]} ${a[1]}H${mx}V${b[1]}H${b[0]}`; s += `<path class="wr${sel?.k === 'w' && sel.i === i ? ' sl' : ''}" d="${d}"/><path class="wh" data-w="${i}" d="${d}"/>`; });
+  B.parts.forEach(p => { const on = sel?.k === 'p' && sel.id === p.id; s += `<g transform="translate(${p.x} ${p.y})"><g transform="rotate(${p.r * 90})">${on ? '<rect class="sel" x="-38" y="-32" width="76" height="64" rx="8"/>' : ''}<rect class="hit" data-p="${p.id}" x="-34" y="-24" width="68" height="48"/>${PARTS[p.type].draw(p, sim?.st[p.id] || {})}</g><text class="lbl" y="-36" text-anchor="middle">${p.label}</text></g>`; });
+  B.parts.forEach(p => PARTS[p.type].terms.forEach(t => { const id = p.id + '.' + t.n, c = tp(id), used = B.wires.some(k => k.a === id || k.b === id); s += `<circle class="tm${used ? ' on' : ''}" cx="${c[0]}" cy="${c[1]}" r="5"/><circle class="th" data-t="${id}" cx="${c[0]}" cy="${c[1]}" r="14"/>`; }));
+  if (drag?.k === 'wire' && drag.pt) { const a = tp(drag.from); s += `<path class="wr sl" d="M${a[0]} ${a[1]}L${drag.pt[0]} ${drag.pt[1]}" stroke-dasharray="5 4"/>`; }
+  w.innerHTML = s;
+}
+function insp() {
+  const el = document.getElementById('insp'); if (!el) return;
+  document.querySelector('[data-act=rotate]').disabled = sel?.k !== 'p'; document.querySelector('[data-act=del]').disabled = !sel;
+  if (sel?.k === 'w') { const w = B.wires[sel.i]; el.innerHTML = `<h2>Wire</h2><p class="mu">${w.a} to ${w.b}</p>`; return; }
+  const p = sel?.k === 'p' ? part(sel.id) : null;
+  if (!p) { el.innerHTML = '<h2>Inspector</h2><p class="mu">Select a part to edit it. Drag from one terminal dot to another to wire them.</p>'; return; }
+  const d = PARTS[p.type];
+  el.innerHTML = `<h2>${p.label} <span class="pill">${d.name}</span></h2>` + (d.tap ? `<div class="row" style="margin:0 0 12px"><button class="btn" data-act="tog">${p.p.closed ? 'Open the contacts' : 'Close the contacts'}</button></div>` : '') +
+    d.props.map(o => `<div class="ctl"><div><label for="k${o.k}">${o.l}</label><output id="o${o.k}">${p.p[o.k]} ${o.u}</output></div><input id="k${o.k}" type="range" data-k="${o.k}" min="${o.min}" max="${o.max}" step="${o.step}" value="${p.p[o.k]}"></div>`).join('') + '<div class="reads" id="rd"></div>';
+  readings();
+}
+function readings() {
+  const el = document.getElementById('rd'); if (!el || sel?.k !== 'p') return;
+  const p = part(sel.id), r = sim?.reads[sel.id], s = sim?.st[sel.id]; if (!r) { el.innerHTML = '<p class="mu">Run the simulation to see readings.</p>'; return; }
+  const t = [['Voltage', r.v.toFixed(2) + ' V'], ['Current', r.i.toFixed(3) + ' A'], ['Power', r.p.toFixed(2) + ' W']];
+  if (s.failed || s.tripped || s.off) t.push(['Status', s.tripped ? 'Tripped' : s.off ? 'Shut off' : 'Failed']);
+  if (p.type === 'motor') t.push(['Speed', Math.round(s.w * 30 / Math.PI) + ' rpm']);
+  if (p.type === 'bulb') t.push(['Brightness', Math.round(Math.min(1, s.heat) * 100) + '%']);
+  if (p.type === 'capacitor') t.push(['Charge voltage', s.vc.toFixed(2) + ' V']);
+  el.innerHTML = t.map(([a, b]) => `<div class="t"><span>${a}</span><b>${b}</b></div>`).join('');
+}
+const xy = e => { const s = document.getElementById('stage'), q = new DOMPoint(e.clientX, e.clientY).matrixTransform(s.getScreenCTM().inverse()); return [q.x, q.y]; };
+function load(spec, wires) { B = { parts: [], wires }; spec.forEach(([t, x, y, o]) => { const p = addPart(t, x, y); Object.assign(p.p, o); }); sel = null; edit(); }
+function bench() {
+  const groups = [...new Set(Object.values(PARTS).map(d => d.cat))];
+  return { t: 'Workbench', html: seg('bench') + `<div class="labgrid"><div><div class="tools"><button class="btn pri" data-act="run">${ic('play')}Run</button><button class="btn" data-act="rotate">${ic('rotate')}Rotate</button><button class="btn" data-act="del">${ic('trash')}Delete</button><span class="chip" id="runst" style="align-self:center">Stopped</span></div>
+<svg id="stage" viewBox="0 0 480 420" role="application" aria-label="Circuit workbench"><defs><pattern id="gd" width="20" height="20" x="-10" y="-10" patternUnits="userSpaceOnUse"><circle class="gdot" cx="10" cy="10" r="1.2"/></pattern></defs><rect width="480" height="420" fill="url(#gd)"/><g id="world"></g></svg>
+<div class="tools" style="margin-top:10px"><button class="btn ghost" data-act="example">Load example circuit</button><button class="btn ghost" data-act="clear">Clear workbench</button></div></div>
+<div><section class="panel" id="insp"></section><section class="panel"><h2>Add a part</h2>${groups.map(g => `<p class="mu" style="margin-top:8px">${g}</p><div class="row" style="margin-top:6px">${Object.entries(PARTS).filter(([, d]) => d.cat === g).map(([k, d]) => `<button class="btn" data-add="${k}">${d.name}</button>`).join('')}</div>`).join('')}</section></div></div>`,
+    bind(root) {
+      const st = root.querySelector('#stage');
+      pend.splice(0).forEach(t => { const [x, y] = freeSpot(); sel = { k: 'p', id: addPart(t, x, y).id }; persist(); });
+      insp(); repaint(); runUI();
+      st.onpointerdown = e => {
+        const pt = xy(e), t = e.target.closest('[data-t]'), pe = e.target.closest('[data-p]'), w = e.target.closest('[data-w]');
+        st.setPointerCapture(e.pointerId);
+        if (t) { drag = { k: 'wire', from: t.dataset.t, pt }; sel = null; }
+        else if (pe) { const p = part(pe.dataset.p); sel = { k: 'p', id: p.id }; drag = { k: 'move', p, dx: p.x - pt[0], dy: p.y - pt[1], x0: pt[0], y0: pt[1], moved: false }; if (p.type === 'pushbutton') p.held = true; }
+        else { sel = w ? { k: 'w', i: +w.dataset.w } : null; drag = null; }
+        insp(); repaint();
+      };
+      st.onpointermove = e => {
+        if (!drag) return; const pt = xy(e);
+        if (drag.k === 'move') { if (!drag.moved && Math.hypot(pt[0] - drag.x0, pt[1] - drag.y0) < 6) return; if (!drag.moved && sim) stop(); drag.moved = true; drag.p.x = clamp(snap(pt[0] + drag.dx), 40, 440); drag.p.y = clamp(snap(pt[1] + drag.dy), 40, 380); }
+        else drag.pt = pt;
+        repaint();
+      };
+      st.onpointerup = e => {
+        if (!drag) return; const d = drag; drag = null;
+        if (d.k === 'wire') { const t = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-t]')?.dataset.t; if (t && t !== d.from && !B.wires.some(k => (k.a === d.from && k.b === t) || (k.b === d.from && k.a === t))) { if (sim) stop(); B.wires.push({ a: d.from, b: t }); sel = { k: 'w', i: B.wires.length - 1 }; } }
+        else { d.p.held = false; if (d.moved) { if (sim) stop(); } else if (PARTS[d.p.type].tap) flip(d.p); }
+        persist(); insp(); repaint();
+      };
+      st.onpointercancel = () => { if (drag?.p) drag.p.held = false; drag = null; repaint(); };
+      root.oninput = e => { const k = e.target.dataset.k; if (k && sel?.k === 'p') { const p = part(sel.id), o = PARTS[p.type].props.find(o => o.k === k); p.p[k] = +e.target.value; document.getElementById('o' + k).textContent = p.p[k] + ' ' + o.u; persist(); } };
+      root.onclick = async e => {
+        const a = e.target.closest('[data-act]')?.dataset.act, ad = e.target.closest('[data-add]')?.dataset.add;
+        if (ad) { const [x, y] = freeSpot(); sel = { k: 'p', id: addPart(ad, x, y).id }; edit(); document.getElementById('stage').scrollIntoView({ block: 'nearest' }); }
+        if (a === 'run') run();
+        if (a === 'rotate' && sel?.k === 'p') { const p = part(sel.id); p.r = (p.r + 1) % 4; edit(); }
+        if (a === 'del' && sel) { if (sel.k === 'p') { B.wires = B.wires.filter(k => !k.a.startsWith(sel.id + '.') && !k.b.startsWith(sel.id + '.')); B.parts = B.parts.filter(p => p.id !== sel.id); } else B.wires.splice(sel.i, 1); sel = null; edit(); }
+        if (a === 'tog' && sel?.k === 'p') { flip(part(sel.id)); persist(); insp(); repaint(); }
+        if (a === 'example' && (!B.parts.length || await ask({ title: 'Replace the workbench?', body: 'The current circuit will be replaced by the example.', ok: 'Load example', cancel: 'Keep my circuit' })))
+          load([['battery', 100, 260, {}], ['fuse', 100, 100, {}], ['switch', 240, 100, { closed: true }], ['bulb', 380, 100, {}]], [{ a: 'B1.+', b: 'F1.A' }, { a: 'F1.B', b: 'S1.A' }, { a: 'S1.B', b: 'L1.A' }, { a: 'L1.B', b: 'B1.-' }]);
+        if (a === 'clear' && B.parts.length && await ask({ title: 'Clear the workbench?', body: 'All parts and wires will be removed.', ok: 'Clear workbench', cancel: 'Keep it', danger: true })) { B = { parts: [], wires: [] }; sel = null; edit(); }
+      };
+    } };
+}
+function library() {
+  const cats = [...new Set(Object.values(PARTS).map(d => d.cat))];
+  const card = ([k, d]) => { const p = { p: defaults(k), r: 0, label: '' };
+    return `<article class="card"><svg class="sym" viewBox="-50 -34 100 68" aria-hidden="true">${d.draw(p, {})}</svg><h3>${d.name}</h3><p>${d.desc}</p><p><b>Terminals:</b> ${d.terms.map(t => t.n + (t.d ? ' (' + t.d + ')' : '')).join(', ')}</p>${d.props.length ? `<p><b>Properties:</b> ${d.props.map(o => `${o.l} ${o.min} to ${o.max} ${o.u}`).join('; ')}</p>` : ''}<p><b>Model:</b> ${d.model}</p><div class="row"><button class="btn pri" data-add="${k}">Add to workbench</button></div></article>`; };
+  return { t: 'Library', html: `<h1>Components library</h1><p class="lead">Each part lists its terminals, properties and the model the simulator uses. Wires are drawn on the workbench by dragging between terminal dots.</p>` +
+    cats.map(c => `<section class="panel"><h2>${c}</h2><div class="grid3">${Object.entries(PARTS).filter(([, d]) => d.cat === c).map(card).join('')}</div></section>`).join(''),
+    bind(root) { root.onclick = e => { const b = e.target.closest('[data-add]'); if (b) { queueAdd(b.dataset.add); go('/bench', { child: true }); } }; } };
+}
+
+const scr = {};
+const TABS = [['home', 'Home', 'home'], ['missions', 'Missions', 'list'], ['lab', 'Lab', 'wave'], ['library', 'Library', 'book'], ['progress', 'Progress', 'chart'], ['profile', 'Profile', 'user']];
 const $ = s => document.querySelector(s);
 applyTheme();
 function shell() {
@@ -266,12 +493,12 @@ function shell() {
 }
 function render() {
   const [, r = 'home', arg] = location.hash.slice(1).split('/'), v = (scr[r] || scr.home)(arg), view = $('#view');
-  const cur = scr[r] ? r : 'home';
+  const cur = r === 'bench' ? 'lab' : scr[r] ? r : 'home';
   view.onclick = view.oninput = null; view.innerHTML = v.html; v.bind?.(view);
   $('#nav').innerHTML = TABS.map(([k, l, i]) => `<a href="#/${k}" data-tab="/${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('');
   shell(); document.title = v.t + ' - Electric Simulator'; view.focus({ preventScroll: true }); scrollTo(0, 0);
 }
-Object.assign(scr,{home,missions,lab,progress,profile,settings});
+Object.assign(scr,{home,missions,lab,progress,profile,settings,bench,library});
 onRoute(render);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab],[data-go],[data-a=theme]'); if (!t) return;
