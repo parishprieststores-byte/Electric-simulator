@@ -47,7 +47,7 @@ html[data-motion=off] .fl{animation:none}@media(prefers-reduced-motion:reduce){.
 .reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.t{background:var(--panel2);border-radius:8px;padding:10px}.t b{display:block;font-size:1.15rem;color:var(--cy)}.t span{font-size:.8rem;color:var(--mu)}
 .ctl{margin-bottom:12px}.ctl div{display:flex;justify-content:space-between}input[type=range]{width:100%;height:36px;accent-color:var(--amb)}
 input[type=text]{width:100%;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg)}label{font-weight:600;display:block;margin-bottom:4px}
-.sw{display:flex;gap:8px}.sw .btn[aria-pressed=true]{background:var(--amb);color:var(--ink)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}.sq{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:8px;border:1px solid var(--tx);vertical-align:-2px}.room{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:2 6}.fnd{border-left:4px solid var(--line);padding:6px 10px;margin-top:8px;background:var(--panel2);border-radius:6px}.fnd.danger,.fnd.fault{border-color:var(--bad)}.fnd.warn{border-color:var(--amb)}.fnd.info{border-color:var(--cy)}.fnd b{display:block;font-size:.92rem;color:var(--tx)}.fnd span{font-size:.85rem;color:var(--mu)}.sw .btn[aria-pressed=true]{background:var(--amb);color:var(--ink)}
 .av{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;font:700 1.3rem var(--f);color:#0B1020}.swatch{width:44px;height:44px;border-radius:50%;border:3px solid transparent;cursor:pointer}.swatch[aria-pressed=true]{border-color:var(--tx)}
 .scrim{position:fixed;inset:0;background:rgba(5,8,20,.6);display:grid;place-items:center;z-index:20;padding:16px}.dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;max-width:380px;width:100%}.dlg p{color:var(--mu)}
 #toasts{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));display:grid;justify-items:center;gap:8px;z-index:30;pointer-events:none}.toast{background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600}
@@ -426,7 +426,7 @@ function ask({ title, body, ok = 'Confirm', cancel = 'Keep', danger }) {
   });
 }
 
-const seg = a => `<div class="sw" style="margin-bottom:12px"><button class="btn" data-tab="/lab" aria-pressed="${a === 'lab'}">Missions</button><button class="btn" data-tab="/bench" aria-pressed="${a === 'bench'}">Circuit Laboratory</button></div>`;
+const seg = a => `<div class="sw" style="margin-bottom:12px"><button class="btn" data-tab="/lab" aria-pressed="${a === 'lab'}">Missions</button><button class="btn" data-tab="/bench" aria-pressed="${a === 'bench'}">Circuit Laboratory</button><button class="btn" data-tab="/house" aria-pressed="${a === 'house'}">House Wiring</button></div>`;
 
 const lv = id => LEVELS.find(l => l.id === id);
 const cnt = id => MISSIONS.filter(m => m.level === id && S.done[m.id]).length;
@@ -439,6 +439,7 @@ function home() {
 <div class="seg" role="meter" aria-label="Rank progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(r.pct * 100)}">${segs}</div>
 <p class="mono">${S.xp} XP${r.next ? `, ${r.next - S.xp} XP to ${r.nextName}` : ', top rank reached'}</p></section>
 <section class="panel"><h2>${n ? 'Next mission' : 'All missions complete'}</h2>${n ? `<p><b>${n.title}</b> <span class="pill">${lv(n.level).name}</span></p><p class="lead">${n.goal}</p><button class="btn pri" data-go="/lab/${n.id}">Open in Circuit Lab</button>` : '<p class="lead">You have finished every mission. Replay any of them from the Missions tab.</p><button class="btn pri" data-tab="/missions">Browse missions</button>'}</section>
+<section class="panel"><h2>House Wiring</h2><p class="mu">Wire a virtual house, test the installation and let fault detection catch your mistakes.</p><button class="btn" data-go="/house">Open House Wiring</button></section>
 <div class="grid3">${LEVELS.map(l => `<section class="panel stat"><h2>${l.name}</h2><b>${cnt(l.id)}/3</b><p class="mu">${isOpen(S, l.id) ? 'Unlocked' : lockMsg(l.id)}</p></section>`).join('')}</div>
 <div class="grid3"><section class="panel stat"><h2>Streak</h2><b>${S.streak} day${S.streak === 1 ? '' : 's'}</b></section><section class="panel stat"><h2>Missions done</h2><b>${Object.keys(S.done).length}/${MISSIONS.length}</b></section></div>` };
 }
@@ -709,6 +710,196 @@ function library() {
     bind(root) { root.onclick = e => { const b = e.target.closest('[data-add]'); if (b) { queueAdd(b.dataset.add); go('/bench', { child: true }); } }; } };
 }
 
+// ================= House Wiring (Stage A: lighting circuits) =================
+// Engine: nets are found by walking conductors and switch contacts from the supply terminals.
+const HKEY = 'electric-simulator.house.v1';
+const HC = { brown: ['Brown', '#8B5A2B', 'L'], black: ['Black', '#1E1E26', 'L'], grey: ['Grey', '#9AA0AE', 'L'], blue: ['Blue', '#2F7BFF', 'N'], ge: ['Green/yellow', '#3DB44A', 'E'] };
+const HF = {
+  DB: { t: { L: [150, 44], N: [150, 84], E: [150, 124] } },
+  SW1: { two: 1, t: { C: [96, 228], 1: [96, 264], 2: [96, 300] } },
+  SW2: { two: 1, t: { C: [384, 228], 1: [384, 264], 2: [384, 300] } },
+  LAMP1: { lamp: 1, c: [240, 130], t: { L: [200, 186], N: [240, 186], E: [280, 186] } },
+  LAMP2: { lamp: 1, c: [380, 130], t: { L: [340, 186], N: [380, 186], E: [420, 186] } },
+};
+const HM = {
+  m1: { tab: 'Mission 1', title: 'One lamp, one switch', xp: 40, fit: ['DB', 'SW1', 'LAMP1'], brief: 'Wire LAMP1 so that SW1 switches it. Take live from the board to the switch, then to the lamp. Neutral and earth go straight from the board to the lamp.' },
+  m2: { tab: 'Mission 2', title: 'Staircase lighting', xp: 60, fit: ['DB', 'SW1', 'SW2', 'LAMP1'], brief: 'Wire LAMP1 so that either 2-way switch flips it. Join the two travellers (terminals 1 and 2) between the switches, and feed the lamp from the common (C) of the second switch.' },
+  free: { tab: 'Free build', title: 'Free build', xp: 0, fit: ['DB', 'SW1', 'SW2', 'LAMP1', 'LAMP2'], brief: 'Wire the lamps any way you like, change the breaker, cable and lamp power, and watch the automatic fault detection react.' },
+};
+const HCAB = { 1: 6, 1.5: 10, 2.5: 20 }; // largest breaker (A) each lighting cable may be protected by
+const HSEV = { danger: ['Danger', 0], fault: ['Fault', 1], warn: ['Warning', 2], info: ['Note', 3] };
+
+function hEval(c) {
+  const fit = HM[c.id].fit, sws = fit.filter(f => HF[f].two), lamps = fit.filter(f => HF[f].lamp);
+  // mode 'now': switches in their positions; 'all': both contacts of every switch; 'none': switches open
+  const reach = (start, mode) => {
+    const adj = new Map(), link = (a, b) => { for (const [x, y] of [[a, b], [b, a]]) { if (!adj.has(x)) adj.set(x, []); adj.get(x).push(y); } };
+    c.wires.forEach(w => link(w.a, w.b));
+    if (mode !== 'none') sws.forEach(s => [1, 2].forEach(k => { if (mode === 'all' || c.sw[s] === k - 1) link(s + '.C', s + '.' + k); }));
+    const seen = new Set([start]), q = [start];
+    while (q.length) for (const n of adj.get(q.pop()) || []) if (!seen.has(n)) { seen.add(n); q.push(n); }
+    return seen;
+  };
+  const L = reach('DB.L', 'now'), N = reach('DB.N', 'now'), E = reach('DB.E', 'now'), La = reach('DB.L', 'all'), Na = reach('DB.N', 'all'), L0 = reach('DB.L', 'none');
+  const hit = (A, B) => [...A].some(n => B.has(n)), deg = id => c.wires.filter(w => w.a === id || w.b === id).length;
+  const shortNow = hit(L, N) || hit(L, E), f = [], add = (sev, msg, rule) => f.push({ sev, msg, rule });
+  if (hit(L, N)) add('danger', 'Live and neutral are touching: short circuit.', 'Live and neutral must never meet. The breaker trips instantly to clear it.');
+  else if (hit(La, Na)) add('danger', 'Live reaches neutral in some switch positions.', 'Check the travellers and switch wiring: a short appears when a switch is flipped.');
+  if (hit(L, E)) add('danger', 'Live is touching earth: earth fault.', 'A live-to-earth contact makes metalwork live. Protective devices must clear it fast.');
+  else if (hit(La, E)) add('danger', 'Live reaches earth in some switch positions.', 'Earth must only connect to the earth terminals of fittings.');
+  if (hit(Na, E)) add('fault', 'Neutral and earth are joined inside the installation.', 'They may only be joined at the supply origin, never at fittings.');
+  let I = 0; const lit = {};
+  lamps.forEach(l => {
+    const lt = l + '.L', nt = l + '.N', et = l + '.E', nm = l.replace('LAMP', 'Lamp ');
+    lit[l] = !!c.main && !c.trip && !shortNow && L.has(lt) && N.has(nt);
+    if (lit[l]) I += c.w[l] / 230;
+    if (!deg(lt) && !deg(nt)) add('info', nm + ' is not wired yet.', 'A lamp needs a live and a neutral to light.');
+    else if (La.has(lt) && !Na.has(nt)) add('danger', nm + ' has no neutral path back to the board.', 'With an open neutral the lamp terminals can sit at live voltage even though the lamp is dark.');
+    else if (!deg(lt)) add('info', nm + ' has no live connected.', 'Feed the L terminal from a switch.');
+    if (L0.has(lt)) add('danger', nm + ' stays live with every switch off.', 'A switch must break the live conductor. A switch in the neutral leaves the fitting live.');
+    if (deg(lt) && deg(nt) && !E.has(et)) add('warn', nm + ' has no earth.', 'Metal lamp fittings must be earthed (class I).');
+  });
+  const cm = HCAB[c.cable], r = I / c.mcb;
+  if (c.mcb > cm) add('fault', `A ${c.mcb} A breaker is too big for ${c.cable} mm\u00B2 cable.`, `This cable is protected by ${cm} A at most. Above that it can overheat before the breaker trips.`);
+  if (c.mcb > 10) add('warn', 'Lighting circuits normally use a 6 A or 10 A breaker.', 'Larger ratings are for socket and cooker circuits.');
+  if (I > cm) add('danger', `Cable overloaded: ${I.toFixed(1)} A in ${c.cable} mm\u00B2 cable.`, 'The cable is carrying more than it is rated for and will overheat.');
+  else if (r > 1) add('fault', `Circuit overloaded: ${I.toFixed(1)} A on a ${c.mcb} A breaker.`, 'The thermal trip will open after a delay (time compressed here).');
+  const bad = c.wires.filter(w => { const a = w.a; const fn = La.has(a) && !Na.has(a) && !E.has(a) ? 'L' : Na.has(a) && !La.has(a) ? 'N' : E.has(a) && !La.has(a) && !Na.has(a) ? 'E' : ''; return fn && HC[w.col][2] !== fn; });
+  if (bad.length) add('warn', `${bad.length} conductor${bad.length > 1 ? 's have' : ' has'} the wrong colour.`, 'Live is brown, black or grey. Neutral is blue. Earth is green/yellow.');
+  f.sort((a, b) => HSEV[a.sev][1] - HSEV[b.sev][1]);
+  return { lit, I, shortNow, f };
+}
+// Mission check: every switch combination is tried on a fresh, energised copy of the installation.
+function hCheck(c) {
+  const sws = HM[c.id].fit.filter(x => HF[x].two), combos = sws.length === 1 ? [[0], [1]] : [[0, 0], [0, 1], [1, 0], [1, 1]];
+  const runs = combos.map(v => { const sw = { ...c.sw }; sws.forEach((s, i) => { sw[s] = v[i]; }); return hEval({ ...c, sw, main: true, trip: false }); }), lit = runs.map(e => e.lit.LAMP1);
+  const all = runs.flatMap(e => e.f), why = x => `${HSEV[x.sev][0]}: ${x.msg} ${x.rule}`, severe = all.find(x => HSEV[x.sev][1] <= 1);
+  if (severe) return why(severe);
+  if (!lit.some(Boolean)) return 'Lamp 1 never lights. Check its live, neutral and the switch wiring.';
+  const flips = sws.length === 1 ? [[0, 1]] : [[0, 1], [0, 2], [1, 3], [2, 3]];
+  if (flips.some(([a, b]) => lit[a] === lit[b])) return sws.length === 1 ? 'Flipping SW1 does not change Lamp 1.' : 'Flipping a switch must always change Lamp 1, from either switch.';
+  const bad = all.find(x => HSEV[x.sev][1] === 2);
+  return bad ? why(bad) : null;
+}
+
+// ---- state, persistence, actions ----
+let H = null, hTimer = 0, hDrag = null, hFindKey = '', hAll = {};
+function hLoad(arg) {
+  try { hAll = JSON.parse(localStorage.getItem(HKEY)) || {}; } catch { hAll = {}; }
+  const id = HM[arg] ? arg : HM[hAll.last] ? hAll.last : 'm1', sv = hAll[id] || {}, ok = t => { const [f, n] = t.split('.'); return HM[id].fit.includes(f) && HF[f].t[n]; };
+  H = { id, sw: { SW1: 0, SW2: 0 }, mcb: 6, cable: 1.5, w: { LAMP1: 60, LAMP2: 60 }, ...sv, wires: (sv.wires || []).filter(w => ok(w.a) && ok(w.b) && HC[w.col]), main: false, trip: false, heat: 0, cheat: 0, viol: 0, col: 'brown', sel: null, log: [] };
+  hFindKey = '';
+}
+function hSave() { try { hAll[H.id] = { wires: H.wires, sw: H.sw, mcb: H.mcb, cable: H.cable, w: H.w }; hAll.last = H.id; localStorage.setItem(HKEY, JSON.stringify(hAll)); } catch {} }
+const hLog = m => { H.log.unshift(m); H.log.length = Math.min(H.log.length, 5); };
+function hEditOK() { if (!H.main) return true; H.viol++; hLog('Unsafe: tried to change the wiring while live.'); toast('Isolate the supply before changing the wiring.'); hPaint(); return false; }
+function hAddWire(a, b) {
+  if (!hEditOK() || H.wires.some(w => (w.a === a && w.b === b) || (w.a === b && w.b === a))) return;
+  H.wires.push({ a, b, col: H.col }); H.sel = null; hSave();
+}
+function hTrip(m) { H.trip = true; H.heat = 0; hLog(m); toast(m); }
+function hTick() {
+  if (!document.getElementById('hstage')) { clearInterval(hTimer); hTimer = 0; return; }
+  const dt = .1, ev = hEval(H);
+  if (H.main && !H.trip) {
+    const r = ev.I / H.mcb;
+    if (ev.shortNow) hTrip('Short circuit: the breaker tripped instantly.');
+    else {
+      H.heat = Math.max(0, H.heat + (r > 1 ? (r * r - 1) / 3 : -.2) * dt);
+      if (H.heat >= 1) hTrip('Overload: the breaker tripped after a delay.');
+      H.cheat = Math.max(0, H.cheat + (ev.I > HCAB[H.cable] ? dt / 4 : -.2 * dt));
+      if (H.cheat >= 1) { H.main = false; H.cheat = 0; hLog('Cable overheated and the supply was cut. Fit a smaller breaker or a bigger cable.'); toast('Cable overheated. The insulation melted.'); }
+    }
+  } else if (!H.main) { H.heat = 0; H.cheat = 0; }
+  hPaint();
+}
+const hMid = (a, b, i) => { const p = HF[a.split('.')[0]].t[a.split('.')[1]], q = HF[b.split('.')[0]].t[b.split('.')[1]]; return { p, q, mx: Math.round((p[0] + q[0]) / 2) + ((i % 5) - 2) * 7 }; };
+function hPaint() {
+  const w = document.getElementById('hworld'); if (!w || !H) return;
+  const ev = hEval(H), m = HM[H.id]; let s = '<rect x="8" y="8" width="464" height="314" rx="12" class="room"/>';
+  H.wires.forEach((k, i) => {
+    const { p, q, mx } = hMid(k.a, k.b, i), d = `M${p[0]} ${p[1]}H${mx}V${q[1]}H${q[0]}`, c = HC[k.col], ty = (p[1] + q[1]) / 2;
+    s += `<path d="${d}" fill="none" stroke="${H.sel === i ? 'var(--cy)' : 'var(--bg)'}" stroke-width="8" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c[1]}" stroke-width="4" stroke-linejoin="round"/>${k.col === 'ge' ? `<path d="${d}" fill="none" stroke="#F2D13B" stroke-width="4" stroke-dasharray="6 6"/>` : ''}<circle cx="${mx}" cy="${ty}" r="7" fill="var(--panel)" stroke="${c[1]}" stroke-width="2"/><text x="${mx}" y="${ty + 3.5}" text-anchor="middle" style="font-size:9px">${c[2]}</text><path class="wh" data-w="${i}" d="${d}"/>`;
+  });
+  s += `<rect class="part" x="14" y="28" width="136" height="100" rx="8"/><text x="24" y="46" class="lbl">Distribution</text><text x="24" y="58" class="lbl">board</text><text x="24" y="86" style="font-size:11px">Main ${H.main ? 'ON' : 'OFF'}</text><text x="24" y="104" style="font-size:11px" fill="${H.trip ? 'var(--bad)' : 'var(--tx)'}">MCB ${H.mcb} A ${H.trip ? 'TRIPPED' : 'ok'}</text>`;
+  m.fit.filter(f => HF[f].two).forEach(f => {
+    const x = f === 'SW1' ? 36 : 384, cx = x + 30, up = H.sw[f] === 0;
+    s += `<rect class="part" x="${x}" y="222" width="60" height="84" rx="8"/><text x="${cx}" y="216" text-anchor="middle" class="lbl">${f}</text><path d="M${cx} 264L${cx} ${up ? 244 : 284}" stroke="var(--amb)" stroke-width="6" stroke-linecap="round"/><rect data-s="${f}" x="${x}" y="222" width="60" height="84" fill="transparent" style="cursor:pointer"/>`;
+  });
+  m.fit.filter(f => HF[f].lamp).forEach(f => {
+    const [cx, cy] = HF[f].c, on = ev.lit[f];
+    s += (on ? `<circle cx="${cx}" cy="${cy}" r="36" fill="var(--amb)" opacity=".28"/>` : '') + `<circle cx="${cx}" cy="${cy}" r="22" class="part" ${on ? 'style="fill:var(--amb)"' : ''}/><path d="M${cx - 10} ${cy - 10}L${cx + 10} ${cy + 10}M${cx + 10} ${cy - 10}L${cx - 10} ${cy + 10}" stroke="var(--cy)" stroke-width="2"/><text x="${cx}" y="${cy - 30}" text-anchor="middle" class="lbl">${f.replace('LAMP', 'Lamp ')} ${H.w[f]} W</text><rect class="part" x="${cx - 42}" y="156" width="84" height="40" rx="6"/>`;
+  });
+  m.fit.forEach(f => Object.entries(HF[f].t).forEach(([n, [x, y]]) => {
+    const id = f + '.' + n, used = H.wires.some(k => k.a === id || k.b === id), lamp = HF[f].lamp, left = f === 'SW2';
+    s += `<text x="${lamp ? x : left ? x + 10 : x - 10}" y="${lamp ? y - 9 : y + 4}" text-anchor="${lamp ? 'middle' : left ? 'start' : 'end'}" class="lbl">${n}</text><circle class="tm${used ? ' on' : ''}" cx="${x}" cy="${y}" r="6"/><circle class="th" data-t="${id}" cx="${x}" cy="${y}" r="17"/>`;
+  }));
+  if (hDrag) { const p = HF[hDrag.from.split('.')[0]].t[hDrag.from.split('.')[1]]; s += `<path d="M${p[0]} ${p[1]}L${hDrag.p[0]} ${hDrag.p[1]}" stroke="${HC[H.col][1]}" stroke-width="3" stroke-dasharray="5 4" fill="none" pointer-events="none"/>`; }
+  w.innerHTML = s;
+  const mb = document.getElementById('hmain'), rs = document.getElementById('hreset'), dl = document.querySelector('[data-ha=del]');
+  mb.innerHTML = ic(H.main ? 'stop' : 'play') + (H.main ? 'Isolate supply' : 'Energise'); rs.disabled = !H.trip; dl.disabled = H.sel === null;
+  document.querySelectorAll('[data-hv]').forEach(b => { const [k, v] = b.dataset.hv.split(':'); b.setAttribute('aria-pressed', String((k === 'mcb' ? H.mcb : k === 'cable' ? H.cable : H.w[k]) === +v)); });
+  document.querySelectorAll('[data-hc]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hc === H.col)));
+  const key = JSON.stringify([ev.f, H.log, H.main, H.trip, ev.I.toFixed(2)]);
+  if (key !== hFindKey) {
+    hFindKey = key; const el = document.getElementById('hfind');
+    el.innerHTML = `<h2>Fault detection</h2><p class="mu">${H.main ? `Supply on. Load ${ev.I.toFixed(2)} A.` : 'Supply isolated.'}${H.trip ? ' Breaker tripped.' : ''}</p>` + (ev.f.length ? ev.f.map(x => `<div class="fnd ${x.sev}"><b>${HSEV[x.sev][0]}: ${esc(x.msg)}</b><span>${esc(x.rule)}</span></div>`).join('') : '<p class="okk">No faults or warnings found.</p>') + (H.log.length ? `<h2 style="margin-top:14px">Events</h2>${H.log.map(l => `<p class="mu" style="margin-top:4px">${esc(l)}</p>`).join('')}` : '');
+  }
+}
+function house(arg) {
+  hLoad(arg); const m = HM[H.id], chips = (k, a) => a.map(([v, l]) => `<button class="btn" data-hv="${k}:${v}">${l}</button>`).join('');
+  return { t: 'House Wiring', html: seg('house') + `<div class="sw" style="margin-bottom:12px">${Object.entries(HM).map(([k, v]) => `<button class="btn" data-hm="${k}" aria-pressed="${k === H.id}">${v.tab}</button>`).join('')}</div>
+<section class="panel"><h2>${m.title}${S.hd?.[H.id] ? ' <span class="chip ok">Passed</span>' : ''}</h2><p class="mu">${m.brief}</p></section>
+<div class="labgrid"><div><p class="mu">Conductor colour</p><div class="tools" style="margin:6px 0 10px">${Object.entries(HC).map(([k, c]) => `<button class="btn" data-hc="${k}"><span class="sq" style="background:${c[1]}"></span>${c[0]}</button>`).join('')}<button class="btn" data-ha="del">${ic('trash')}Delete wire</button></div>
+<svg id="hstage" viewBox="0 0 480 330" role="application" aria-label="House wiring plan"><g id="hworld"></g></svg>
+<p class="mu" style="margin-top:8px">Drag from one terminal dot to another to run a conductor. Tap a switch to flip it. Select a wire, then a colour, to recolour it.</p></div>
+<div><section class="panel"><h2>Distribution board</h2><div class="row"><button class="btn pri" data-ha="main" id="hmain"></button><button class="btn" data-ha="reset" id="hreset">Reset breaker</button></div>
+<p class="mu" style="margin-top:12px">Breaker rating</p><div class="row" style="margin-top:6px">${chips('mcb', [[6, '6 A'], [10, '10 A'], [16, '16 A']])}</div>
+<p class="mu" style="margin-top:12px">Cable size</p><div class="row" style="margin-top:6px">${chips('cable', [[1, '1.0 mm\u00B2'], [1.5, '1.5 mm\u00B2'], [2.5, '2.5 mm\u00B2']])}</div>
+${m.fit.filter(f => HF[f].lamp).map(f => `<p class="mu" style="margin-top:12px">${f.replace('LAMP', 'Lamp ')} power</p><div class="row" style="margin-top:6px">${chips(f, [[12, '12 W'], [60, '60 W'], [500, '500 W'], [1000, '1000 W']])}</div>`).join('')}</section>
+<section class="panel" id="hfind" aria-live="polite"></section>${m.xp ? '<button class="btn pri" data-ha="check" style="width:100%">Check my work</button>' : ''}</div></div>`,
+    bind(root) {
+      hDrag = null; hPaint(); clearInterval(hTimer); hTimer = setInterval(hTick, 100);
+      const st = root.querySelector('#hstage'), pt = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(st.getScreenCTM().inverse()); return [q.x, q.y]; };
+      st.onpointerdown = e => {
+        const t = e.target.closest('[data-t]'), sw = e.target.closest('[data-s]'), wr = e.target.closest('[data-w]'); st.setPointerCapture(e.pointerId);
+        if (t) { hDrag = { from: t.dataset.t, p: pt(e) }; H.sel = null; } else if (sw) { H.sw[sw.dataset.s] ^= 1; hSave(); H.sel = null; } else H.sel = wr ? +wr.dataset.w : null;
+        hPaint();
+      };
+      st.onpointermove = e => { if (hDrag) { hDrag.p = pt(e); hPaint(); } };
+      st.onpointerup = e => { if (!hDrag) return; const d = hDrag, to = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-t]')?.dataset.t; hDrag = null; if (to && to !== d.from) hAddWire(d.from, to); hPaint(); };
+      st.onpointercancel = () => { hDrag = null; hPaint(); };
+      root.onclick = async e => {
+        const b = e.target.closest('[data-ha],[data-hm],[data-hc],[data-hv]'); if (!b) return; const d = b.dataset;
+        if (d.hm) return go('/house/' + d.hm, { replace: true });
+        if (d.hc) { H.col = d.hc; if (H.sel !== null && hEditOK()) { H.wires[H.sel].col = d.hc; hSave(); } return hPaint(); }
+        if (d.hv) { if (!hEditOK()) return; const [k, v] = d.hv.split(':'); if (k === 'mcb') H.mcb = +v; else if (k === 'cable') H.cable = +v; else H.w[k] = +v; hSave(); return hPaint(); }
+        if (d.ha === 'del' && H.sel !== null && hEditOK()) { H.wires.splice(H.sel, 1); H.sel = null; hSave(); }
+        if (d.ha === 'reset' && H.trip) { H.trip = false; hLog('Breaker reset.'); }
+        if (d.ha === 'main') {
+          if (H.main) { H.main = false; hLog('Supply isolated.'); }
+          else {
+            const risky = hEval({ ...H, main: true, trip: false }).f.some(x => HSEV[x.sev][1] <= 1);
+            if (risky && !(await ask({ title: 'Energise with faults?', body: 'Dangerous faults are showing in the fault detection panel. Switching on now is unsafe.', ok: 'Energise anyway', cancel: 'Keep isolated', danger: true }))) return;
+            if (risky) { H.viol++; hLog('Unsafe: energised with known faults.'); }
+            H.main = true; hLog('Supply energised.');
+          }
+        }
+        if (d.ha === 'check') {
+          const why = hCheck(H);
+          if (why) await ask({ title: 'Not there yet', body: esc(why), ok: 'Keep working', cancel: 'Close' });
+          else {
+            S.hd = S.hd || {}; const first = !S.hd[H.id], ids = Object.keys(HM), nx = ids[ids.indexOf(H.id) + 1];
+            if (first) { S.hd[H.id] = true; S.xp += HM[H.id].xp; save(); }
+            if (await ask({ title: 'Installation passed', body: `Lamp 1 behaves correctly and no faults or warnings remain. Safety violations: ${H.viol}.${first ? ` You earned ${HM[H.id].xp} XP.` : ''}`, ok: nx ? 'Next: ' + HM[nx].tab : 'Done', cancel: 'Stay here' }) && nx) return go('/house/' + nx, { replace: true });
+            return go('/house/' + H.id, { replace: true });
+          }
+        }
+        hPaint();
+      };
+    } };
+}
+
 const scr = {};
 const TABS = [['home', 'Home', 'home'], ['missions', 'Missions', 'list'], ['lab', 'Lab', 'wave'], ['library', 'Library', 'book'], ['progress', 'Progress', 'chart'], ['profile', 'Profile', 'user']];
 const $ = s => document.querySelector(s);
@@ -719,12 +910,12 @@ function shell() {
 }
 function render() {
   const [, r = 'home', arg] = location.hash.slice(1).split('/'), v = (scr[r] || scr.home)(arg), view = $('#view');
-  const cur = r === 'bench' ? 'lab' : scr[r] ? r : 'home';
+  const cur = r === 'bench' || r === 'house' ? 'lab' : scr[r] ? r : 'home';
   view.onclick = view.oninput = null; view.innerHTML = v.html; v.bind?.(view);
   $('#nav').innerHTML = TABS.map(([k, l, i]) => `<a href="#/${k}" data-tab="/${k}" ${k === cur ? 'aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('');
   shell(); document.title = v.t + ' - Electric Simulator'; view.focus({ preventScroll: true }); scrollTo(0, 0);
 }
-Object.assign(scr,{home,missions,lab,progress,profile,settings,bench,library});
+Object.assign(scr,{home,missions,lab,progress,profile,settings,bench,library,house});
 onRoute(render);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab],[data-go],[data-a=theme]'); if (!t) return;
