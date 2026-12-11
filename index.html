@@ -792,7 +792,13 @@ function hLoad(arg) {
 }
 function hSave() { try { hAll[H.id] = { wires: H.wires, sw: H.sw, mcb: H.mcb, cable: H.cable, w: H.w }; hAll.last = H.id; localStorage.setItem(HKEY, JSON.stringify(hAll)); } catch {} }
 const hLog = m => { H.log.unshift(m); H.log.length = Math.min(H.log.length, 5); };
-function hEditOK() { if (!H.main) return true; H.viol++; hLog('Unsafe: tried to change the wiring while live.'); toast('Isolate the supply before changing the wiring.'); hPaint(); return false; }
+function hEditOK() { if (!H.main) return true; H.viol++; hLog('Unsafe: tried to change the wiring while live.'); toast('Supply is ON, so wiring is locked. Tap Isolate supply, then draw the wire.'); hPaint(); return false; }
+// Nearest terminal to a plan point, within a forgiving finger-sized radius (plan units).
+function hNear(p, skip) {
+  let best = null, bd = 26 * 26;
+  Object.entries(HF).forEach(([f, d]) => { if (!HM[H.id].fit.includes(f)) return; Object.entries(d.t).forEach(([n, [x, y]]) => { const id = f + '.' + n, dd = (x - p[0]) ** 2 + (y - p[1]) ** 2; if (id !== skip && dd < bd) { bd = dd; best = id; } }); });
+  return best;
+}
 function hAddWire(a, b) {
   if (!hEditOK() || H.wires.some(w => (w.a === a && w.b === b) || (w.a === b && w.b === a))) return;
   H.wires.push({ a, b, col: H.col }); H.sel = null; hSave();
@@ -834,7 +840,7 @@ function hPaint() {
     const id = f + '.' + n, used = H.wires.some(k => k.a === id || k.b === id), lamp = HF[f].lamp, left = f === 'SW2';
     s += `<text x="${lamp ? x : left ? x + 10 : x - 10}" y="${lamp ? y - 9 : y + 4}" text-anchor="${lamp ? 'middle' : left ? 'start' : 'end'}" class="lbl">${n}</text><circle class="tm${used ? ' on' : ''}" cx="${x}" cy="${y}" r="6"/><circle class="th" data-t="${id}" cx="${x}" cy="${y}" r="17"/>`;
   }));
-  if (hDrag) { const p = HF[hDrag.from.split('.')[0]].t[hDrag.from.split('.')[1]]; s += `<path d="M${p[0]} ${p[1]}L${hDrag.p[0]} ${hDrag.p[1]}" stroke="${HC[H.col][1]}" stroke-width="3" stroke-dasharray="5 4" fill="none" pointer-events="none"/>`; }
+  if (hDrag) { const nt = hNear(hDrag.p, hDrag.from); if (nt) { const q = HF[nt.split('.')[0]].t[nt.split('.')[1]]; s += `<circle cx="${q[0]}" cy="${q[1]}" r="13" fill="none" stroke="var(--cy)" stroke-width="3" pointer-events="none"/>`; } const p = HF[hDrag.from.split('.')[0]].t[hDrag.from.split('.')[1]]; s += `<path d="M${p[0]} ${p[1]}L${hDrag.p[0]} ${hDrag.p[1]}" stroke="${HC[H.col][1]}" stroke-width="3" stroke-dasharray="5 4" fill="none" pointer-events="none"/>`; }
   w.innerHTML = s;
   const mb = document.getElementById('hmain'), rs = document.getElementById('hreset'), dl = document.querySelector('[data-ha=del]');
   mb.innerHTML = ic(H.main ? 'stop' : 'play') + (H.main ? 'Isolate supply' : 'Energise'); rs.disabled = !H.trip; dl.disabled = H.sel === null;
@@ -863,11 +869,11 @@ ${m.fit.filter(f => HF[f].lamp).map(f => `<p class="mu" style="margin-top:12px">
       const st = root.querySelector('#hstage'), pt = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(st.getScreenCTM().inverse()); return [q.x, q.y]; };
       st.onpointerdown = e => {
         const t = e.target.closest('[data-t]'), sw = e.target.closest('[data-s]'), wr = e.target.closest('[data-w]'); st.setPointerCapture(e.pointerId);
-        if (t) { hDrag = { from: t.dataset.t, p: pt(e) }; H.sel = null; } else if (sw) { H.sw[sw.dataset.s] ^= 1; hSave(); H.sel = null; } else H.sel = wr ? +wr.dataset.w : null;
+        if (t) { if (!hEditOK()) return; hDrag = { from: t.dataset.t, p: pt(e) }; H.sel = null; } else if (sw) { H.sw[sw.dataset.s] ^= 1; hSave(); H.sel = null; } else H.sel = wr ? +wr.dataset.w : null;
         hPaint();
       };
       st.onpointermove = e => { if (hDrag) { hDrag.p = pt(e); hPaint(); } };
-      st.onpointerup = e => { if (!hDrag) return; const d = hDrag, to = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-t]')?.dataset.t; hDrag = null; if (to && to !== d.from) hAddWire(d.from, to); hPaint(); };
+      st.onpointerup = e => { if (!hDrag) return; const d = hDrag, to = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-t]')?.dataset.t || hNear(pt(e), d.from); hDrag = null; if (to && to !== d.from) hAddWire(d.from, to); hPaint(); };
       st.onpointercancel = () => { hDrag = null; hPaint(); };
       root.onclick = async e => {
         const b = e.target.closest('[data-ha],[data-hm],[data-hc],[data-hv]'); if (!b) return; const d = b.dataset;

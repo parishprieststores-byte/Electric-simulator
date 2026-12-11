@@ -4,6 +4,7 @@
 - Stage D: Circuit Laboratory upgrade (polarity marks, open-terminal rings, current-flow animation, Lab calculations panel); Workbench renamed Circuit Laboratory
 - House Wiring Stage A: lighting circuits (Mission 1 one lamp/one switch, Mission 2 two-way staircase, Free build), distribution board with main switch and MCB, live fault detection, XP on pass
 - House Wiring fix 1: wires could not be drawn by finger on phones (page scrolled instead of drawing); added touch-action:none to the House Wiring plan, service worker cache bumped to v6
+- House Wiring fix 2: wire drawing refused only while the supply was ON (late toast); now refused at drag start with a clear message, drops snap to the nearest terminal within 26 plan units, snap target ring shown; service worker cache v7
 ## To do
 - House Wiring Stage B: sockets, cooker circuit, full board (RCD, MCBs, neutral and earth bars, earthing)
 - House Wiring Stage C: test instruments (continuity, insulation, loop impedance, RCD time), fault-finding missions, polish
