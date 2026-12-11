@@ -63,6 +63,12 @@ input[type=text]{width:100%;min-height:44px;padding:0 12px;border-radius:8px;bor
 .card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}.card h3{font-size:1rem}.card p{font-size:.88rem;color:var(--mu);margin:4px 0}.sym{width:100%;height:70px}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tools .btn{display:inline-flex;align-items:center;gap:6px}
 #stage g g *{pointer-events:none}#stage g g .hit{pointer-events:all}
+
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.seg3 .btn{padding:4px 6px;font-size:.9rem;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center}.seg3 .btn[aria-pressed=true]{background:var(--amb);color:var(--ink)}
+.brief{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}.brief summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 14px;cursor:pointer;list-style:none}.brief summary::-webkit-details-marker{display:none}.brief summary span:first-child{flex:1}.brief summary svg{transition:transform .15s}.brief[open] summary svg{transform:rotate(180deg)}.brief p{padding:0 14px 12px}
+.hbar{display:flex;align-items:center;gap:8px;margin:4px 0 10px}.hsw{width:44px;height:44px;border-radius:50%;border:3px solid var(--line);cursor:pointer;padding:0;flex:none}.hsw[aria-pressed=true]{border-color:var(--amb);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--amb)}.hbar .ibtn{margin-left:auto}.ibtn:disabled{opacity:.45;cursor:not-allowed}
+.shbody .btn[aria-pressed=true]{background:var(--amb);color:var(--ink)}.hact{align-items:center}.hact .btn{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:8px}.hact .btn[hidden]{display:none}.chip.bad{color:var(--bad);border-color:var(--bad)}#hstage{max-width:760px;margin:0 auto}
+.sheet{position:fixed;inset:0;background:rgba(5,8,20,.6);z-index:15;display:flex;align-items:flex-end;justify-content:center}.sheet[hidden]{display:none}.shbody{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:640px;max-height:82dvh;overflow-y:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom));outline:0;animation:up .2s ease-out}.shhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.shhead h2{margin:0}@keyframes up{from{transform:translateY(24px);opacity:0}}@media(prefers-reduced-motion:reduce){.shbody{animation:none}.brief summary svg{transition:none}}
 </style>
 </head>
 <body>
@@ -411,7 +417,7 @@ const P = {
   home: 'M3 11l9-8 9 8M5 10v10h14V10', list: 'M4 6h16M4 12h16M4 18h10', wave: 'M2 12h4l2-6 4 12 3-9 2 3h5', chart: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6', sliders: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',
   sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5', moon: 'M20 14A8 8 0 1110 4a6.5 6.5 0 0010 10z',
-  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7', play: 'M7 4l13 8-13 8z', stop: 'M6 6h12v12H6z', rotate: 'M20 12a8 8 0 11-3-6.2M20 4v5h-5', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-4', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h4', book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11'
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', check: 'M5 12l5 5 9-10', back: 'M15 5l-7 7 7 7', play: 'M7 4l13 8-13 8z', stop: 'M6 6h12v12H6z', rotate: 'M20 12a8 8 0 11-3-6.2M20 4v5h-5', trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-4', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h4', book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11', chev: 'M6 9l6 6 6-6'
 };
 const ic = (n, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 function toast(t) { const e = document.createElement('div'); e.className = 'toast'; e.textContent = t; document.getElementById('toasts').append(e); setTimeout(() => e.remove(), 3000); }
@@ -426,7 +432,7 @@ function ask({ title, body, ok = 'Confirm', cancel = 'Keep', danger }) {
   });
 }
 
-const seg = a => `<div class="sw" style="margin-bottom:12px"><button class="btn" data-tab="/lab" aria-pressed="${a === 'lab'}">Missions</button><button class="btn" data-tab="/bench" aria-pressed="${a === 'bench'}">Circuit Laboratory</button><button class="btn" data-tab="/house" aria-pressed="${a === 'house'}">House Wiring</button></div>`;
+const seg = a => `<div class="seg3"><button class="btn" data-tab="/lab" aria-pressed="${a === 'lab'}">Missions</button><button class="btn" data-tab="/bench" aria-pressed="${a === 'bench'}">Circuit Laboratory</button><button class="btn" data-tab="/house" aria-pressed="${a === 'house'}">House Wiring</button></div>`;
 
 const lv = id => LEVELS.find(l => l.id === id);
 const cnt = id => MISSIONS.filter(m => m.level === id && S.done[m.id]).length;
@@ -782,6 +788,15 @@ function hCheck(c) {
   return bad ? why(bad) : null;
 }
 
+// ---- bottom sheet: closes on Close, scrim, Escape and the system Back gesture ----
+let hBack = null, hSheetFrom = null;
+addEventListener('popstate', e => { if (hBack) { e.stopImmediatePropagation(); const f = hBack; hBack = null; f(); } });
+function hSheetHide() { const sh = document.getElementById('hsheet'); if (sh) sh.hidden = true; hBack = null; hSheetFrom?.focus?.(); }
+function hSheet(open) {
+  const sh = document.getElementById('hsheet'); if (!sh) return;
+  if (open) { hSheetFrom = document.activeElement; sh.hidden = false; history.pushState({ sheet: 1 }, '', location.href); hBack = hSheetHide; sh.querySelector('.shbody').focus(); }
+  else if (hBack) history.back(); else hSheetHide();
+}
 // ---- state, persistence, actions ----
 let H = null, hTimer = 0, hDrag = null, hFindKey = '', hAll = {};
 function hLoad(arg) {
@@ -822,28 +837,32 @@ function hTick() {
 const hMid = (a, b, i) => { const p = HF[a.split('.')[0]].t[a.split('.')[1]], q = HF[b.split('.')[0]].t[b.split('.')[1]]; return { p, q, mx: Math.round((p[0] + q[0]) / 2) + ((i % 5) - 2) * 7 }; };
 function hPaint() {
   const w = document.getElementById('hworld'); if (!w || !H) return;
-  const ev = hEval(H), m = HM[H.id]; let s = '<rect x="8" y="8" width="464" height="314" rx="12" class="room"/>';
+  const ev = hEval(H), m = HM[H.id]; let s = '<defs><radialGradient id="hglow"><stop offset="0" stop-color="#FFC94D" stop-opacity=".6"/><stop offset="1" stop-color="#FFC94D" stop-opacity="0"/></radialGradient></defs><rect x="8" y="8" width="464" height="314" rx="12" class="room"/>';
   H.wires.forEach((k, i) => {
     const { p, q, mx } = hMid(k.a, k.b, i), d = `M${p[0]} ${p[1]}H${mx}V${q[1]}H${q[0]}`, c = HC[k.col], ty = (p[1] + q[1]) / 2;
-    s += `<path d="${d}" fill="none" stroke="${H.sel === i ? 'var(--cy)' : 'var(--bg)'}" stroke-width="8" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c[1]}" stroke-width="4" stroke-linejoin="round"/>${k.col === 'ge' ? `<path d="${d}" fill="none" stroke="#F2D13B" stroke-width="4" stroke-dasharray="6 6"/>` : ''}<circle cx="${mx}" cy="${ty}" r="7" fill="var(--panel)" stroke="${c[1]}" stroke-width="2"/><text x="${mx}" y="${ty + 3.5}" text-anchor="middle" style="font-size:9px">${c[2]}</text><path class="wh" data-w="${i}" d="${d}"/>`;
+    s += `<path d="${d}" fill="none" stroke="${H.sel === i ? 'var(--cy)' : 'var(--bg)'}" stroke-width="8" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c[1]}" stroke-width="4" stroke-linejoin="round"/>${k.col === 'ge' ? `<path d="${d}" fill="none" stroke="#F2D13B" stroke-width="4" stroke-dasharray="6 6"/>` : ''}<circle cx="${mx}" cy="${ty}" r="7" fill="var(--panel)" stroke="${c[1]}" stroke-width="2"/><text x="${mx}" y="${ty + 3.5}" text-anchor="middle" style="font-size:9px">${c[2]}</text><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="1.2" stroke-linejoin="round" transform="translate(-1 -1)" pointer-events="none"/><path class="wh" data-w="${i}" d="${d}"/>`;
   });
-  s += `<rect class="part" x="14" y="28" width="136" height="100" rx="8"/><text x="24" y="46" class="lbl">Distribution</text><text x="24" y="58" class="lbl">board</text><text x="24" y="86" style="font-size:11px">Main ${H.main ? 'ON' : 'OFF'}</text><text x="24" y="104" style="font-size:11px" fill="${H.trip ? 'var(--bad)' : 'var(--tx)'}">MCB ${H.mcb} A ${H.trip ? 'TRIPPED' : 'ok'}</text>`;
+  const lev = (x, state) => `<rect x="${x}" y="44" width="34" height="68" rx="4" fill="#2A3350"/><text x="${x + 17}" y="53" text-anchor="middle" style="font-size:7px;fill:#93A0C9">I</text><text x="${x + 17}" y="109" text-anchor="middle" style="font-size:7px;fill:#93A0C9">O</text><rect x="${x + 7}" y="${state === 'on' ? 56 : state === 'mid' ? 69 : 82}" width="20" height="22" rx="3" fill="${state === 'mid' ? '#FF6B86' : '#F2F4FA'}" stroke="#0B1020" stroke-width="1"/>`;
+  s += `<rect x="14" y="28" width="136" height="100" rx="8" fill="#DDE3EE" stroke="#8D98B3" stroke-width="2"/><rect x="22" y="36" width="120" height="84" rx="5" fill="#C3CBDB"/><text x="82" y="23" text-anchor="middle" class="lbl">CONSUMER UNIT</text>${lev(28, H.main ? 'on' : 'off')}${lev(70, H.trip ? 'mid' : 'on')}<text x="45" y="124" text-anchor="middle" style="font-size:8px;fill:#33405F">MAIN</text><text x="87" y="124" text-anchor="middle" style="font-size:8px;fill:#33405F">${H.mcb} A</text>${[['brown', 44], ['blue', 84], ['ge', 124]].map(([k, y]) => `<rect x="116" y="${y - 5}" width="16" height="10" rx="2" fill="${HC[k][1]}"/>${k === 'ge' ? `<rect x="116" y="${y - 5}" width="16" height="10" rx="2" fill="none" stroke="#F2D13B" stroke-width="3" stroke-dasharray="4 4"/>` : ''}`).join('')}`;
   m.fit.filter(f => HF[f].two).forEach(f => {
-    const x = f === 'SW1' ? 36 : 384, cx = x + 30, up = H.sw[f] === 0;
-    s += `<rect class="part" x="${x}" y="222" width="60" height="84" rx="8"/><text x="${cx}" y="216" text-anchor="middle" class="lbl">${f}</text><path d="M${cx} 264L${cx} ${up ? 244 : 284}" stroke="var(--amb)" stroke-width="6" stroke-linecap="round"/><rect data-s="${f}" x="${x}" y="222" width="60" height="84" fill="transparent" style="cursor:pointer"/>`;
+    const x = f === 'SW1' ? 36 : 384, cx = x + 30, rx = f === 'SW1' ? x + 8 : x + 18, up = H.sw[f] === 0;
+    s += `<rect x="${x}" y="222" width="60" height="84" rx="8" fill="#EEF1F7" stroke="#9AA6C0" stroke-width="2"/><circle cx="${cx}" cy="230" r="2.5" fill="#9AA6C0"/><circle cx="${cx}" cy="298" r="2.5" fill="#9AA6C0"/><rect x="${rx}" y="238" width="34" height="52" rx="4" fill="#D5DBE8" stroke="#9AA6C0"/><rect x="${rx + 2}" y="240" width="30" height="24" rx="2" fill="${up ? '#FFFFFF' : '#AEB8CE'}"/><rect x="${rx + 2}" y="264" width="30" height="24" rx="2" fill="${up ? '#AEB8CE' : '#FFFFFF'}"/><text x="${cx}" y="216" text-anchor="middle" class="lbl">${f}</text><rect data-s="${f}" x="${x}" y="222" width="60" height="84" fill="transparent" style="cursor:pointer"/>`;
   });
   m.fit.filter(f => HF[f].lamp).forEach(f => {
     const [cx, cy] = HF[f].c, on = ev.lit[f];
-    s += (on ? `<circle cx="${cx}" cy="${cy}" r="36" fill="var(--amb)" opacity=".28"/>` : '') + `<circle cx="${cx}" cy="${cy}" r="22" class="part" ${on ? 'style="fill:var(--amb)"' : ''}/><path d="M${cx - 10} ${cy - 10}L${cx + 10} ${cy + 10}M${cx + 10} ${cy - 10}L${cx - 10} ${cy + 10}" stroke="var(--cy)" stroke-width="2"/><text x="${cx}" y="${cy - 30}" text-anchor="middle" class="lbl">${f.replace('LAMP', 'Lamp ')} ${H.w[f]} W</text><rect class="part" x="${cx - 42}" y="156" width="84" height="40" rx="6"/>`;
+    s += (on ? `<circle cx="${cx}" cy="${cy}" r="56" fill="url(#hglow)"/>` : '') + `<rect x="${cx - 14}" y="${cy + 18}" width="28" height="14" rx="2" fill="#9AA6C0"/><circle cx="${cx}" cy="${cy}" r="24" fill="${on ? '#FFE27A' : 'rgba(150,170,205,.18)'}" stroke="${on ? '#FFB020' : '#9AA6C0'}" stroke-width="2"/><path d="M${cx - 8} ${cy + 16}V${cy}l4-7 4 7 4-7 4 7V${cy + 16}" fill="none" stroke="${on ? '#B86A00' : '#9AA6C0'}" stroke-width="1.8" stroke-linejoin="round"/><text x="${cx}" y="${cy - 32}" text-anchor="middle" class="lbl">${f.replace('LAMP', 'Lamp ')} ${H.w[f]} W</text><rect x="${cx - 42}" y="156" width="84" height="40" rx="6" fill="#EEF1F7" stroke="#9AA6C0" stroke-width="2"/>`;
   });
   m.fit.forEach(f => Object.entries(HF[f].t).forEach(([n, [x, y]]) => {
     const id = f + '.' + n, used = H.wires.some(k => k.a === id || k.b === id), lamp = HF[f].lamp, left = f === 'SW2';
-    s += `<text x="${lamp ? x : left ? x + 10 : x - 10}" y="${lamp ? y - 9 : y + 4}" text-anchor="${lamp ? 'middle' : left ? 'start' : 'end'}" class="lbl">${n}</text><circle class="tm${used ? ' on' : ''}" cx="${x}" cy="${y}" r="6"/><circle class="th" data-t="${id}" cx="${x}" cy="${y}" r="17"/>`;
+    s += `<text x="${lamp ? x : left ? x + 10 : x - 10}" y="${lamp ? y - 9 : y + 4}" text-anchor="${lamp ? 'middle' : left ? 'start' : 'end'}" class="lbl">${n}</text><circle class="tm${used ? ' on' : ''}" cx="${x}" cy="${y}" r="8"/><circle class="th" data-t="${id}" cx="${x}" cy="${y}" r="18"/>`;
   }));
   if (hDrag) { const nt = hNear(hDrag.p, hDrag.from); if (nt) { const q = HF[nt.split('.')[0]].t[nt.split('.')[1]]; s += `<circle cx="${q[0]}" cy="${q[1]}" r="13" fill="none" stroke="var(--cy)" stroke-width="3" pointer-events="none"/>`; } const p = HF[hDrag.from.split('.')[0]].t[hDrag.from.split('.')[1]]; s += `<path d="M${p[0]} ${p[1]}L${hDrag.p[0]} ${hDrag.p[1]}" stroke="${HC[H.col][1]}" stroke-width="3" stroke-dasharray="5 4" fill="none" pointer-events="none"/>`; }
   w.innerHTML = s;
   const mb = document.getElementById('hmain'), rs = document.getElementById('hreset'), dl = document.querySelector('[data-ha=del]');
-  mb.innerHTML = ic(H.main ? 'stop' : 'play') + (H.main ? 'Isolate supply' : 'Energise'); rs.disabled = !H.trip; dl.disabled = H.sel === null;
+  mb.innerHTML = ic(H.main ? 'stop' : 'play') + (H.main ? 'Isolate supply' : 'Energise'); rs.hidden = !H.trip; dl.disabled = H.sel === null;
+  document.getElementById('hstat').textContent = `${H.main ? 'Supply ON' : 'Supply OFF'}, load ${ev.I.toFixed(2)} A${H.trip ? ', breaker tripped' : ''}`;
+  const cn = document.getElementById('hcount'); cn.textContent = ev.f.length; cn.className = 'chip' + (ev.f.some(x => HSEV[x.sev][1] <= 1) ? ' bad' : '');
+  document.getElementById('hcol').textContent = `Conductor colour: ${HC[H.col][0]} (${{ L: 'live', N: 'neutral', E: 'earth' }[HC[H.col][2]]})`;
   document.querySelectorAll('[data-hv]').forEach(b => { const [k, v] = b.dataset.hv.split(':'); b.setAttribute('aria-pressed', String((k === 'mcb' ? H.mcb : k === 'cable' ? H.cable : H.w[k]) === +v)); });
   document.querySelectorAll('[data-hc]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.hc === H.col)));
   const key = JSON.stringify([ev.f, H.log, H.main, H.trip, ev.I.toFixed(2)]);
@@ -854,18 +873,20 @@ function hPaint() {
 }
 function house(arg) {
   hLoad(arg); const m = HM[H.id], chips = (k, a) => a.map(([v, l]) => `<button class="btn" data-hv="${k}:${v}">${l}</button>`).join('');
-  return { t: 'House Wiring', html: seg('house') + `<div class="sw" style="margin-bottom:12px">${Object.entries(HM).map(([k, v]) => `<button class="btn" data-hm="${k}" aria-pressed="${k === H.id}">${v.tab}</button>`).join('')}</div>
-<section class="panel"><h2>${m.title}${S.hd?.[H.id] ? ' <span class="chip ok">Passed</span>' : ''}</h2><p class="mu">${m.brief}</p></section>
-<div class="labgrid"><div><p class="mu">Conductor colour</p><div class="tools" style="margin:6px 0 10px">${Object.entries(HC).map(([k, c]) => `<button class="btn" data-hc="${k}"><span class="sq" style="background:${c[1]}"></span>${c[0]}</button>`).join('')}<button class="btn" data-ha="del">${ic('trash')}Delete wire</button></div>
+  return { t: 'House Wiring', html: seg('house') + `<div class="seg3">${Object.entries(HM).map(([k, v]) => `<button class="btn" data-hm="${k}" aria-pressed="${k === H.id}">${v.tab}</button>`).join('')}</div>
+<details class="brief"><summary><span><b>${m.title}</b>${S.hd?.[H.id] ? ' <span class="chip ok">Passed</span>' : ''}</span><span class="mu">Brief</span>${ic('chev', 18)}</summary><p class="mu">${m.brief}</p><p class="mu">Drag from one terminal dot to another to run a conductor. Tap a switch to flip it. Select a wire, then a colour, to recolour it.</p></details>
+<p class="mu" id="hcol"></p><div class="hbar">${Object.entries(HC).map(([k, c]) => `<button class="hsw" data-hc="${k}" aria-label="${c[0]}" style="background:${c[1]}"></button>`).join('')}<button class="ibtn" data-ha="del" aria-label="Delete selected wire">${ic('trash')}</button></div>
 <svg id="hstage" viewBox="0 0 480 330" role="application" aria-label="House wiring plan"><g id="hworld"></g></svg>
-<p class="mu" style="margin-top:8px">Drag from one terminal dot to another to run a conductor. Tap a switch to flip it. Select a wire, then a colour, to recolour it.</p></div>
-<div><section class="panel"><h2>Distribution board</h2><div class="row"><button class="btn pri" data-ha="main" id="hmain"></button><button class="btn" data-ha="reset" id="hreset">Reset breaker</button></div>
-<p class="mu" style="margin-top:12px">Breaker rating</p><div class="row" style="margin-top:6px">${chips('mcb', [[6, '6 A'], [10, '10 A'], [16, '16 A']])}</div>
+<p class="mu" id="hstat" aria-live="polite" style="margin-top:8px"></p>
+<div class="row hact"><button class="btn pri" data-ha="main" id="hmain"></button><button class="btn danger" data-ha="reset" id="hreset" hidden>Reset breaker</button><button class="btn" data-ha="sheet">Board and faults <span id="hcount" class="chip">0</span></button></div>
+${m.xp ? '<button class="btn pri" data-ha="check" style="width:100%;margin-top:10px">Check my work</button>' : ''}
+<div class="sheet" id="hsheet" hidden><div class="shbody" role="dialog" aria-modal="true" aria-label="Board and fault detection" tabindex="-1"><div class="shhead"><h2>Board and faults</h2><button class="btn ghost" data-ha="close">Close</button></div>
+<section><p class="mu">Breaker rating</p><div class="row" style="margin-top:6px">${chips('mcb', [[6, '6 A'], [10, '10 A'], [16, '16 A']])}</div>
 <p class="mu" style="margin-top:12px">Cable size</p><div class="row" style="margin-top:6px">${chips('cable', [[1, '1.0 mm\u00B2'], [1.5, '1.5 mm\u00B2'], [2.5, '2.5 mm\u00B2']])}</div>
 ${m.fit.filter(f => HF[f].lamp).map(f => `<p class="mu" style="margin-top:12px">${f.replace('LAMP', 'Lamp ')} power</p><div class="row" style="margin-top:6px">${chips(f, [[12, '12 W'], [60, '60 W'], [500, '500 W'], [1000, '1000 W']])}</div>`).join('')}</section>
-<section class="panel" id="hfind" aria-live="polite"></section>${m.xp ? '<button class="btn pri" data-ha="check" style="width:100%">Check my work</button>' : ''}</div></div>`,
+<section id="hfind" aria-live="polite" style="margin-top:16px"></section></div></div>`,
     bind(root) {
-      hDrag = null; hPaint(); clearInterval(hTimer); hTimer = setInterval(hTick, 100);
+      hDrag = null; hBack = null; hPaint(); clearInterval(hTimer); hTimer = setInterval(hTick, 100);
       const st = root.querySelector('#hstage'), pt = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(st.getScreenCTM().inverse()); return [q.x, q.y]; };
       st.onpointerdown = e => {
         const t = e.target.closest('[data-t]'), sw = e.target.closest('[data-s]'), wr = e.target.closest('[data-w]'); st.setPointerCapture(e.pointerId);
@@ -875,8 +896,18 @@ ${m.fit.filter(f => HF[f].lamp).map(f => `<p class="mu" style="margin-top:12px">
       st.onpointermove = e => { if (hDrag) { hDrag.p = pt(e); hPaint(); } };
       st.onpointerup = e => { if (!hDrag) return; const d = hDrag, to = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-t]')?.dataset.t || hNear(pt(e), d.from); hDrag = null; if (to && to !== d.from) hAddWire(d.from, to); hPaint(); };
       st.onpointercancel = () => { hDrag = null; hPaint(); };
+      root.querySelector('#hsheet').onkeydown = e => {
+        if (e.key === 'Escape') return hSheet(false);
+        if (e.key !== 'Tab') return;
+        const f = [...e.currentTarget.querySelectorAll('button:not([disabled])')], a = document.activeElement;
+        if (!f.length) return;
+        if (e.shiftKey && (a === f[0] || a === e.currentTarget.querySelector('.shbody'))) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && a === f.at(-1)) { e.preventDefault(); f[0].focus(); }
+      };
       root.onclick = async e => {
+        if (e.target.id === 'hsheet') return hSheet(false);
         const b = e.target.closest('[data-ha],[data-hm],[data-hc],[data-hv]'); if (!b) return; const d = b.dataset;
+        if (d.ha === 'sheet') return hSheet(true);
+        if (d.ha === 'close') return hSheet(false);
         if (d.hm) return go('/house/' + d.hm, { replace: true });
         if (d.hc) { H.col = d.hc; if (H.sel !== null && hEditOK()) { H.wires[H.sel].col = d.hc; hSave(); } return hPaint(); }
         if (d.hv) { if (!hEditOK()) return; const [k, v] = d.hv.split(':'); if (k === 'mcb') H.mcb = +v; else if (k === 'cable') H.cable = +v; else H.w[k] = +v; hSave(); return hPaint(); }
